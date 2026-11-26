@@ -389,7 +389,7 @@ Legacy Phase-5 bundles (`section_a_fidelity` / `section_b_inference`) and new th
 
 Compute Pearson correlations across metric axes and export trade-off figures from the same job JSON / `EvaluationResult` lists used for Pareto analysis.
 
-> **2026-11-24:** Pearson alone is not sufficient evidence under the adopted reframe. Spearman/Kendall τ, bootstrap CIs, per-architecture grouping, cross-architecture ranking agreement and held-out prediction are planned (E5 / R8 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). The "Phase 23 finding" column below refers to the retired F1–F7 findings; the corresponding hypotheses are now H4 (proxy validity) and H6 (ratio vs speed) in [`RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1](../RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-draft).
+> **2026-11-24:** Pearson alone is not sufficient evidence under the adopted reframe. Spearman/Kendall τ, bootstrap CIs, per-architecture grouping, cross-architecture ranking agreement and held-out prediction are planned (E5 / R8 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). The "Phase 23 finding" column below refers to the retired F1–F7 findings; the corresponding hypotheses are now H4 (proxy validity) and H6 (ratio vs speed) in [`RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1](../RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25).
 
 | Pair | Metrics | Phase 23 finding |
 |---|---|---|

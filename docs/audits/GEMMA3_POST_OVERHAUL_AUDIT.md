@@ -27,6 +27,8 @@ grid must be re-run on **one clean SHA** (only when the user says so).
 | B3 | critical | FIXED (local) | QJL online payload double-append (since 2026-07-06) | local tests only (Modal blocked: workspace paused) |
 | B4 | high | FIXED (local) | TurboQuant round trip not idempotent; snapshot path compounds error (+ sliding-window cache rebuild lost logical length) | `tests/test_sliding_window_cache.py`; Modal pending |
 | B5 | high | FIXED (local) | Palu: attention fidelity via no-op `compress_kv`; false calibration metadata; ratio excludes shared factors | `tests/test_palu_fidelity.py`, `tests/test_palu.py`; Modal pending |
+| B9 | high | FIXED (local, 2026-11-25) | **New:** Palu's joint whole-layer SVD (`compress()`, used by FIDELITY *and* by the online decode path) used one head group's rank for all KV heads, over-compressing multi-KV-head models by the number of groups (Qwen3-0.6B at rate 0.25: 32× instead of 4×). Gemma3 (1 KV head) unaffected | `tests/test_palu.py::test_palu_offline_ratio_matches_rate_for_multi_head_layers` |
+| M1 | high | FIXED (local, 2026-11-25) | **New:** the Modal profile guard also ran inside every container (via `modal_app/image.py`), where no `~/.modal.toml` exists, so every remote job failed with "Active Modal profile is None". Never surfaced before because the workspace was paused | `tests/test_modal_profile_guard.py::test_guard_skipped_inside_modal_container` |
 | S1 | high | FIXED (local) | SYSTEM baseline contaminated by attention patches (QJL, RocketKV) | `tests/test_system_baseline_unpatched.py`; Modal pending |
 | S2 | med | FIXED (local) | TTFT includes cold-start; single sample, no warm-up | `tests/test_throughput_protocol.py`; Modal pending |
 | S3 | med | FIXED (local) | `kernel_cost.attention_execution_time_ms` mislabeled; bytes-moved accounting wrong | `tests/test_system_modules.py`; Modal pending |
@@ -95,6 +97,13 @@ grid must be re-run on **one clean SHA** (only when the user says so).
 - **Evidence:** on the old code, identity `generate(b)` after `generate(a)` on the same engine ≠ `generate(b)` on a fresh engine (the second prompt was appended after the first). It surfaced as `RuntimeError: size of tensor a (287) must match tensor b (286)` for RocketKV in `evaluate_reasoning` once positions/logical lengths were tracked.
 - **Fix:** `generate()` now resets `compressed_cache`, `_last_full_cache`, compressor state and the decode prefix before starting. Tests: `tests/test_engine_reuse.py` (identity + RocketKV; both fail on the old code).
 - **Impact on existing data:** every reasoning / instruction-following number ever produced (Gemma3 bundle **and** legacy Qwen3 / OLMo2 sweeps) was measured with cross-trial context leakage → invalid. Reasoning is 0.0 everywhere on Gemma3-270M anyway; instruction-following compliance (1.0 / 0.667 / 0.0 / 0.167 in the bundle) cannot be trusted. Retrieval (fresh engine per trial) and perplexity / throughput (fresh engine per call) were not affected by this particular bug.
+
+### B9 — Palu rank on multi-KV-head layers (new, 2026-11-25)
+- **Where:** `compressors/palu.py::compress` called `compress_kv_lowrank` (one SVD over all `num_kv_heads × head_dim` columns) with `effective_rank()`, i.e. one group's rank (`group_heads × head_dim × rate`). The KVCacheEngine's Palu branch calls the same `compress()` on every decode step, so both FIDELITY and BEHAVIOR were affected.
+- **Found:** C2-pilot local smoke (ctx 128, CPU): measured Palu ratio 31.97× on Qwen3-0.6B vs 4.00× on Gemma3-270M at rate 0.25.
+- **Fix:** `PaluCompressor.joint_latent_rank()` uses the total latent width (sum of group ranks, or `num_kv_heads × head_dim × rate`), capped at the sequence length. A test that encoded the old rank was corrected.
+- **Disclosure:** the engine's Palu is a per-step truncated SVD of the cache (Palu-style low rank), not the paper's weight-factor latent projection; recorded in the reframe doc §5.2.
+- **Impact:** every earlier Palu number on OLMo2, Qwen3 or Falcon-H1 (all multi-KV-head) is invalid; such numbers were already historical.
 
 ### B5 — Palu fidelity and cost records
 - **Where:** `compressors/palu.py`: `compress_kv` is `tensor.clone()` so `eval/fidelity/attention.py` (else-branch) reports cos 1.0 / RMSE 0 / KL 0 while `representation` uses lossy `compress()` (K RMSE 0.33 @ ctx512). `offline_cost_metadata()` claims WikiText-2 / 2,097,152 tokens but `bind_model` is weight-only SVD. Reported ratio 2.0× excludes 16.5 MB shared factors (> whole KV 2.4–9.4 MB).
@@ -165,17 +174,21 @@ Gemma3 is loaded in bf16 (`framework/model.py::_resolve_load_dtype`) although th
 
 ## Modal verification log
 
-Account: Modal profile **`faheemgurkani`** (`faheemgurkani@gmail.com`), activated 2026-10-01 via
+**Account change (2026-11-25):** per the user, verification and the C2 pilot run on the Modal profile **`i220485`** (workspace `i220485`, which already holds the `kv-engine-*` volumes and `huggingface-secret`). Select it per command with `MODAL_PROFILE=i220485 KV_MODAL_PROFILE=i220485`; never `modal profile activate`, which would switch the profile for other terminals. The repo default in `modal_app/settings.py` is unchanged.
+
+Previous account: Modal profile **`faheemgurkani`** (`faheemgurkani@gmail.com`), activated 2026-10-01 via
 `python -m modal profile activate faheemgurkani` (the `modal` executable is not on PATH; use `.venv/bin/python -m modal`).
 Volumes `kv-engine-gemma3` / `kv-engine-results-gemma3` created on this account and Gemma3 checkpoint uploaded; `huggingface-secret` already present.
 Targeted preset: `audit_verify` in `configs/modal_sweeps.yaml` (3 jobs at one ctx, no reasoning/kernel/bandwidth). Command:
-`bash scripts/modal_gemma3_full_eval.sh` is a full-grid script — do **not** use it; instead
-`KV_MODEL_CONFIG=configs/model_gemma3_270m.yaml KV_MODAL_CONFIG=configs/modal_gemma3.yaml .venv/bin/python scripts/run_taxonomy_smoke.py --modal --skip-dummy --sync --no-resume --skip-validate --preset audit_verify --context-lengths 128 --output audit_verify_b3`.
+`bash scripts/modal_gemma3_full_eval.sh` is a full-grid script — do **not** use it. The previously recorded `run_taxonomy_smoke.py --preset audit_verify` command does not work (that script only accepts the taxonomy presets). Use the sweep entrypoint directly:
+`MODAL_PROFILE=i220485 KV_MODAL_PROFILE=i220485 KV_MODEL_CONFIG=configs/model_gemma3_270m.yaml KV_MODAL_CONFIG=configs/modal_gemma3.yaml .venv/bin/python -m modal run modal_app/sweep.py::main --preset audit_verify --context-lengths 128 --output audit_verify_b3 --sync --no-resume`.
 Record each targeted run here.
 
 | Date | Fix IDs | Command | Result |
 |------|---------|---------|--------|
 | 2026-10-01 | B3 | `modal_gemma3_full_eval.sh setup` (ensure_model) | **BLOCKED** — `Workspace ac-51iKyqdATyYGN9iriAVw4P is paused`; volumes + upload succeeded, no compute possible until the workspace is resumed in the Modal dashboard |
+| 2026-11-25 | B3, B8 | `run_taxonomy_smoke.py --preset audit_verify` (account `i220485`, HEAD `1afc33e`, clean) | **FAILED (command)** — script rejects `--preset audit_verify`; nothing submitted |
+| 2026-11-25 | B3, B8 | `modal run modal_app/sweep.py::main --preset audit_verify` (account `i220485`, HEAD `1afc33e`, clean) | **FAILED (infra, M1)** — the profile guard raised inside the container (`Active Modal profile is None`); no job ran |
 
 ## Change log
 

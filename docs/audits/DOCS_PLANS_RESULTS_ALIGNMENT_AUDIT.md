@@ -104,7 +104,7 @@ The body above is the verbatim 2026-11-24 snapshot. On the same day the project 
 | §3.4 Fidelity-vs-behavior headline | ✅ Resolved in docs | F4 retired in blanket form; restated as conditional hypothesis H4 (README, CURRENT_STATE, METHODOLOGY, REPRODUCIBILITY updated) |
 | §3.5 Phases 15–33 wording effort | ✅ Resolved | Superseded/revised per §0.3; effort moves to experiments |
 | §3.6 "No new GPU jobs" | ✅ Resolved | Declared void in Part 0 and phase banners |
-| §2 Hypotheses stated up front | 🟡 Drafted | H1–H6 in [`../RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1](../RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-draft); freeze = R4 |
+| §2 Hypotheses stated up front | ✅ Frozen 2026-11-25 | H1–H6 decision rules in [`../RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1](../RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25) (R4) |
 | §2 Five models × configs × budgets × seeds | ❌ Open | R11, R13 |
 | §2 2–4K context + needle/RULER task | ❌ Open | R5, R14 |
 | §2 Rank correlations with CIs / Kendall τ | ❌ Open | R8 (engine E5) |

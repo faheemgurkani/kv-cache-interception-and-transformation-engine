@@ -20,7 +20,8 @@ Markers used below: **[Oct 2026]** = finding of the original survey; **[Nov 2026
 3. [Three contributions, each with a measurable claim](#3-three-contributions-each-with-a-measurable-claim)
 4. [Repositioning against existing work](#4-repositioning-against-existing-work)
 5. [What the evidence needs](#5-what-the-evidence-needs)
-   - [5.1 Hypotheses (draft)](#51-hypotheses-draft)
+   - [5.1 Hypotheses (frozen 2026-11-25)](#51-hypotheses-frozen-2026-11-25)
+   - [5.2 C2 pilot design (R12, frozen 2026-11-25)](#52-c2-pilot-design-r12-frozen-2026-11-25)
 6. [Publication-level verdict](#6-publication-level-verdict)
 7. [Prior-art survey (Jan 2025 – 1 Oct 2026)](#7-prior-art-survey-jan-2025--1-oct-2026)
 8. [Post-cut-off update (1 Oct – 24 Nov 2026)](#8-post-cut-off-update-1-oct--24-nov-2026)
@@ -169,7 +170,7 @@ Otherwise the reframe collapses.
 
 **[Oct 2026] requirements:**
 1. **Run all five models with at least 4–5 compressor configs each**, including SnapKV and Palu, with several budgets and seeds. → R11, R13
-2. **State hypotheses up front**, e.g. "realized total-state reduction on hybrids is less than the nominal KV ratio", so findings aren't fished for afterwards. → R4 (§5.1)
+2. **State hypotheses up front**, e.g. "realized total-state reduction on hybrids is less than the nominal KV ratio", so findings aren't fished for afterwards. → R4 (§5.1, frozen 2026-11-25)
 3. **Some scale and a real task**, e.g. 2–4K context and a needle-style retrieval task, so reviewers can't dismiss it as WikiText-only. → R5, R14
 4. **Disclose per-architecture caveats**, such as which compressors run on expanded vs native MLA caches and which parts of Falcon-H1 are compressed. → R7, R16
 
@@ -180,18 +181,47 @@ Otherwise the reframe collapses.
 8. **A clean re-run on one commit.** The current measured data is invalid (see the alignment audit). → R2, R13
 
 
-### 5.1 Hypotheses (draft)
+### 5.1 Hypotheses (frozen 2026-11-25)
 
-Stated before any grid run, per requirement 2. **Status: draft (R4).** Thresholds and the exact compressor/budget sets must be frozen, and recorded here with a date, before R12/R13 run. Each hypothesis states what would count against it.
+Stated before any grid run, per requirement 2. **Status: frozen 2026-11-25 (R4).** The drafts of 2026-11-24 are replaced by the decision rules below. Any change needs a dated amendment in this section, made **before** the clean grid (R13) launches. Pilot data (R12) are exploratory: they size and debug the grid, and are never used in a confirmatory test of H1–H6.
 
-| ID | Contribution | Hypothesis | Test | Counts against it |
+**Common definitions (apply to every hypothesis).**
+
+| Item | Frozen choice |
+|---|---|
+| Architecture classes | MHA = OLMo-2-0425-1B; GQA = Qwen3-0.6B; MQA + sliding window = Gemma-3-270M; Mamba-2 hybrid = Falcon-H1-0.5B; GDN hybrid = Qwen3.5 sub-2B (if E3 lands; checkpoint chosen before R13); MLA = TinyDeepSeek, only through native-latent interception (E4) |
+| Primary quality metric | **ΔNLL**: mean over the 64 positions scored by the post-audit perplexity protocol of NLL(compressed) − NLL(uncompressed), on the same text (= log perplexity ratio; lower is better). Retrieval exact match is reported as a secondary metric and is not used in any decision rule |
+| Matched budget | **Nominal** (claimed) KV compression ratio, the number a method's paper would quote. Grid budgets: 2×, 4×, 8× (TurboQuant 8/4/2 bits; SnapKV and RocketKV keep L/2, L/4, L/8 tokens; Palu rank rate 0.5/0.25/0.125). QJL's ratio is fixed (≈ 1.9×) and joins the 2× budget, flagged as approximately matched. Measured ratios are always reported next to nominal ones (C1) |
+| Seeds | Evaluation seed *s* sets the WikiText-2 start document (seed 0 = first document), the synthetic-task RNG, and the compressor RNG (= 42 + *s*, TurboQuant/QJL only). Clean grid: *s* = 0–4 |
+| Context lengths | Clean grid: 512, 2048, 4096 tokens (4096 is OLMo2's limit and the common ceiling) |
+| Statistics | Two-level bootstrap (seeds with replacement, then 8-token blocks within each seed), 5,000 replicates, percentile intervals. Family-wise 95% via Bonferroni over the comparisons named in each rule. Implemented in `eval/cross_dim/rank_transfer.py` (`H1_FROZEN`) |
+| Provenance | Every job in one confirmatory analysis comes from one clean commit (`git_state.dirty == false`) |
+
+| ID | Contribution | Hypothesis | Frozen decision rule | Counts against it |
 |---|---|---|---|---|
-| **H1** | C2 | Compressor rankings by BEHAVIOR quality at matched nominal budget are **not** invariant across attention classes. | Kendall τ between per-architecture rankings for every architecture pair, 95% bootstrap CI over seeds/prompts. Proposed threshold (to freeze): at least one pair with CI upper bound < 0.6. | All pairwise CIs include τ ≥ 0.8 → report "rankings transfer" (still publishable). |
-| **H2** | C1 | On attention-SSM hybrids, realized total-state reduction is **smaller** than the nominal KV ratio, and the gap closes as context grows, crossing over near the analytically predicted length (≈ 800 tokens for Falcon-H1). | Claimed-vs-realized table (E6) at ≥ 3 context lengths spanning the crossover; compare with the analytic prediction. | Realized ≈ nominal at all lengths, or crossover far from prediction. |
-| **H3** | C1 | Compression ratios measured on MLA's **expanded** K/V overstate savings relative to a native-latent deployment (≈ 1.33× for TinyDeepSeek), and compressor rankings differ between the two caches. | Same compressors on expanded vs native latent caches (needs E4). | No ranking difference and ratio gap explained fully by the 384/288 element ratio. If E4 is not built, H3 is dropped and reported as a disclosure. |
-| **H4** | C3 | FIDELITY → BEHAVIOR proxy validity is **conditional**: rank correlation is higher within a compression mechanism than across mechanisms, and varies by architecture. | Spearman ρ per architecture and per mechanism with bootstrap CIs; held-out prediction of BEHAVIOR from FIDELITY. | Uniformly high ρ across mechanisms and architectures (would support KV-CoRE's view; report as such). |
-| **H5** | C3 (cost) | Calibration-heavy methods (e.g. Palu's offline SVD) need a **finite** number of generated tokens to amortize their offline cost against a calibration-free method (TurboQuant) at equal quality. | Break-even calculation (E7) from `cost.offline` and `cost.online`. | Break-even never reached within realistic deployment lengths. |
-| **H6** | SYSTEM | "Higher compression ratio ≠ faster decode" holds at short context on small models and **weakens** as context grows. | tokens/s and ITL vs context (≥ 3 lengths) per compressor; locate the crossover where it exists. | No change with context (then the finding is regime-independent; report as such). |
+| **H1** | C2 | Compressor rankings by BEHAVIOR quality at matched nominal budget are **not** invariant across attention classes. | Per architecture, rank all matched-budget configurations (methods × budgets) by mean ΔNLL at each context length. Compute Kendall τ-b for every architecture pair, with Bonferroni-adjusted CIs over pairs × context lengths. **Supported** if at least one pair has an adjusted CI upper bound < 0.6. Per-budget τ-b is reported as secondary. | **Rankings transfer** if every pair has an adjusted CI lower bound ≥ 0.6 (still publishable). Anything else is reported as inconclusive. |
+| **H2** | C1 | On attention-SSM hybrids, realized total-state reduction is **smaller** than the nominal KV ratio, and the gap closes as context grows, crossing over near the analytically predicted length (≈ 800 tokens for Falcon-H1). | Realized ratio R = total state uncompressed / total state compressed, from `fidelity.memory`, at 512, 2048 and 4096 tokens. Prediction R̂(L) = (S + K·L) / (S + K·L/r), where S = recurrent-state bytes, K = attention KV bytes per token and r = the measured KV-only ratio. **Supported** if, for every compressor at 4× nominal, R / 4 ≤ 0.9 at 512 tokens, R rises with L, and R is within ±10% of R̂ at every L. | R / 4 > 0.9 at 512, a non-increasing R, or any deviation > 10% from R̂. |
+| **H3** | C1 | Compression ratios measured on MLA's **expanded** K/V overstate savings relative to a native-latent deployment (≈ 1.33× for TinyDeepSeek), and compressor rankings differ between the two caches. | Requires E4. **Supported** if (a) expanded-cache ratio ÷ native-latent ratio ≥ 1.25 for every compressor and (b) the Kendall τ-b between rankings on the two caches has a 95% CI upper bound < 0.8. | Ratio gap < 1.25 or the τ CI reaches 0.8. **If E4 has not landed when R13 launches, H3 is dropped and reported as a disclosure.** |
+| **H4** | C3 | FIDELITY → BEHAVIOR proxy validity is **conditional**: rank correlation is higher within a compression mechanism than across mechanisms, and varies by architecture. | Proxy = attention-output RMSE (KL and key cosine are secondary). For each architecture, compute Spearman ρ(proxy, ΔNLL) across all configurations (ρ_across) and within each mechanism family that has ≥ 4 configurations (ρ_within, averaged), with pairs-bootstrap 95% CIs. **Supported** if ρ_within − ρ_across ≥ 0.2 with a CI excluding 0 in at least half of the architectures, **or** two architectures have non-overlapping ρ_across CIs. Leave-one-architecture-out prediction is reported but does not decide. | ρ_across ≥ 0.8 with CI lower bound ≥ 0.6 in every architecture: the proxy is universally valid (consistent with KV-CoRE; report as such). |
+| **H5** | C3 (cost) | Methods with an offline setup or calibration step (Palu's weight SVD) need a **finite** number of generated tokens to amortize it against a calibration-free method (TurboQuant) at equal quality. | Break-even N\* = offline cost / (per-token online cost of TurboQuant − that of the method), from `cost.offline` and `system.kernel_cost` on the A10G. Only computed where the method's ΔNLL is within 0.05 nats of TurboQuant's at the same nominal budget. **Supported** if N\* ≤ 10⁶ generated tokens on at least half of the architectures where it is defined. | N\* > 10⁶, or never defined (the method is never cheaper per token at equal quality). |
+| **H6** | SYSTEM | "Higher compression ratio ≠ faster decode" holds at short context on small models and **weakens** as context grows. | Speedup = tokens/s(method) ÷ tokens/s(identity), median of ≥ 5 throughput repeats. **Supported** if at least half of the compressors have speedup(4096) ÷ speedup(512) ≥ 1.1. | Every compressor's ratio is within 1.00 ± 0.05: the effect does not depend on context (report as such). |
+
+### 5.2 C2 pilot design (R12, frozen 2026-11-25)
+
+The pilot answers one question early: **do rankings move at all?** It also checks the 2K pipeline, the matched-budget settings and seed-to-seed variance before the clean grid is sized. Run status is tracked in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
+
+| Item | Choice | Why |
+|---|---|---|
+| Architectures | GQA (Qwen3-0.6B), MQA + sliding window (Gemma-3-270M), Mamba-2 hybrid (Falcon-H1-0.5B) | The three classes farthest apart that the engine supports today; MHA behaves like GQA, MLA needs E4 |
+| Compressors | TurboQuant full 4-bit (quantization), SnapKV keep 512 (eviction), RocketKV budget 512 (eviction + sparse attention), Palu rate 0.25 (low rank), plus identity as a control | One per mechanism family, all at a nominal 4× at 2K. QJL is left out: its ratio cannot be matched |
+| Seeds, context | *s* = 0, 1, 2 at 2048 tokens | Above the Falcon-H1 crossover (≈ 800) and Gemma3's 512-token window |
+| Jobs | 3 models × 5 configurations × 3 seeds = 45 A10G jobs (preset `c2_pilot` in `configs/modal_sweeps.yaml`) | Seed 0 first (15 jobs) as the 2K feasibility check (R5), then seeds 1–2 |
+| Analysis | `scripts/analyze_rank_transfer.py`: per-architecture rankings by mean ΔNLL, pairwise Kendall τ-b with Bonferroni-adjusted bootstrap CIs, P(τ < 1) | Same code as the H1 test, so the pilot also tests the analysis |
+| Pre-use checks | Identity \|ΔNLL\| < 10⁻³ on every seed; no failed jobs; measured ÷ nominal ratio reported for every cell (flag < 0.75) | Catches protocol or accounting bugs before the numbers are read |
+| Outcomes | **Rankings move** if any pair has P(τ < 1) ≥ 0.9. R13 goes ahead either way. If no pair moves, add configurations to raise τ resolution (4 items gives a resolution of only 1/3). If any cell's seed-to-seed SD of ΔNLL exceeds half the smallest gap between compressors in that architecture, raise the clean grid from 5 to 8 seeds, recorded here before R13 | Uses the pilot only for design decisions, never as evidence for H1 |
+
+**Implementation disclosure (pilot and grid).** The engine's `palu` plug-in recompresses each layer's cache with a joint truncated SVD over all KV heads at every decode step. That is Palu-style low-rank compression of the cache, not the original paper's weight-factor latent projection. Its rank was mis-sized on multi-KV-head models until audit item B9 (2026-11-25).
+
 
 ---
 

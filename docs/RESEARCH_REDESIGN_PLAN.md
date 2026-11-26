@@ -36,7 +36,7 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked · ⤵ supers
 | **R1** | Fix audit bugs B1–B8, S1–S4, P1, P2, F1, R1 | ✅ local, committed (#201–#204) | `audits/GEMMA3_POST_OVERHAUL_AUDIT.md` |
 | **R2** | Verify audit fixes on Modal (`audit_verify` preset, ctx 128, ≤ 3 jobs) | ⛔ | Last log entry (2026-10-02): Modal workspace paused. Resume, then run the preset |
 | **R3** | Re-measure legacy Qwen3-1.7B / OLMo2-1B sweeps (audit item L1) | ⤵ | Superseded by R13. Legacy Qwen3-1.7B is not in the reframe grid; OLMo2-1B (`allenai/OLMo-2-0425-1B`) is re-run as the MHA shortlist model. Legacy numbers stay historical only |
-| **R4** | Freeze hypotheses H1–H6 before any grid run | 🟡 drafted | Drafts in [`RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1](RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-draft); thresholds still to fix |
+| **R4** | Freeze hypotheses H1–H6 before any grid run | ✅ 2026-11-25 | Decision rules, common definitions (ΔNLL, nominal budgets 2/4/8×, seeds 0–4, ctx 512/2048/4096, bootstrap + Bonferroni) and the pilot design in [`RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1–5.2](RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25). Amendments must be dated and made before R13 |
 | **R5** | Long-context support ≥ 2–4K (configs, VRAM/runtime feasibility, QJL decode cost) | ❌ | Engine E2 |
 | **R6** | GDN hybrid model (e.g. Qwen3.5 sub-2B) through Gates A–C | ❌ | Engine E3; transformers support to verify first |
 | **R7** | Native MLA latent interception (TinyDeepSeek Gate C) | ❌ | Engine E4. Required for H3; if not done, the MLA claim becomes a disclosure only |
@@ -2180,7 +2180,7 @@ Use these as **building blocks**; merge for Intro if page-limited (see packaging
 
 # Phase 23: Change the Results Narrative 📝 **Paper only**
 
-> ⤵ **Superseded (2026-11-24).** Findings F1–F7 are replaced by hypotheses H1–H6 ([reframe doc §5.1](RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-draft)). F4 ("offline does not predict online") is retired in blanket form. "No new GPU jobs" is void: the Phase-5 bundles are invalid (audit).
+> ⤵ **Superseded (2026-11-24).** Findings F1–F7 are replaced by hypotheses H1–H6 ([reframe doc §5.1](RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25)). F4 ("offline does not predict online") is retired in blanket form. "No new GPU jobs" is void: the Phase-5 bundles are invalid (audit).
 
 > **Status (2026-08-20):** **Paper-writeup phase only** — no engine changes. The Experiments section (L319+) reports results **method-by-method** (“TurboQuant achieved…”, “QJL achieved…”), which reads as a **leaderboard**. Discussion (L608–621) already states the right **decoupling** claims but uses method-centric paragraph titles. Phase 23 reframes both sections around **seven research questions (findings)** that the case studies **answer**, supporting Phase 15/22’s “demonstrations, not horse-race” framing.
 

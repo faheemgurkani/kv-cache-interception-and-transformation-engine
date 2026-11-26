@@ -51,8 +51,22 @@ def _load(paths: list[Path]) -> list[dict]:
     return [p for p in payloads if p.get("status", "ok") == "ok"]
 
 
-def collect(payloads: list[dict]) -> tuple[dict, dict, list[str]]:
-    """cells[(arch, label)] = per-seed lists of paired per-token NLL deltas; plus a side table."""
+def collect(payloads: list[dict], reference: str = "engine_identity") -> tuple[dict, dict, list[str]]:
+    """cells[(arch, label)] = per-seed lists of paired per-token NLL deltas; plus a side table.
+
+    ``reference="engine_identity"`` (default, amendment 2026-11-27 to reframe doc §5.1):
+    subtract the identity job's NLLs for the same architecture and seed, i.e. the same
+    prefill + incremental-decode path, so fp16 path numerics cancel. ``"uncompressed"``
+    subtracts the single full-forward baseline stored in each job.
+    """
+    identity_nlls: dict[tuple[str, int], list[float]] = {}
+    for p in payloads:
+        if p.get("label") == BASELINE_LABEL:
+            arch = ARCH_BY_MODEL.get(p.get("model_name"), p.get("model_name") or "unknown")
+            seed = int((p.get("job") or {}).get("eval_seed") or 0)
+            nlls = (((p.get("behavior") or {}).get("task_quality")) or {}).get("token_nlls")
+            if nlls:
+                identity_nlls.setdefault((arch, seed), nlls)
     cells: dict[tuple[str, str], dict[int, list[float]]] = defaultdict(dict)
     side: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
     problems: list[str] = []
@@ -61,7 +75,11 @@ def collect(payloads: list[dict]) -> tuple[dict, dict, list[str]]:
         label = p.get("label")
         seed = int((p.get("job") or {}).get("eval_seed") or 0)
         tq = ((p.get("behavior") or {}).get("task_quality")) or {}
-        comp, base = tq.get("token_nlls"), tq.get("token_nlls_baseline")
+        comp = tq.get("token_nlls")
+        base = identity_nlls.get((arch, seed)) if reference == "engine_identity" else tq.get("token_nlls_baseline")
+        if reference == "engine_identity" and base is None:
+            problems.append(f"{arch}/{label}/s{seed}: no identity job for this seed")
+            continue
         if not comp or not base or len(comp) != len(base):
             problems.append(f"{arch}/{label}/s{seed}: missing or unpaired token NLLs")
             continue
@@ -72,15 +90,20 @@ def collect(payloads: list[dict]) -> tuple[dict, dict, list[str]]:
         fid = (p.get("fidelity") or {}).get("memory") or {}
         cost = ((p.get("cost") or {}).get("compression")) or {}
         retr = (p.get("behavior") or {}).get("retrieval") or {}
-        thr = ((p.get("system") or {}).get("throughput")) or {}
+        thr = ((p.get("system") or {}).get("latency_throughput")) or {}
         side[(arch, label)][seed] = {
             "ppl": tq.get("perplexity"),
+            "delta_nll_vs_full_forward": (
+                (sum(comp) - sum(tq["token_nlls_baseline"])) / len(comp)
+                if tq.get("token_nlls_baseline") and len(tq["token_nlls_baseline"]) == len(comp)
+                else None
+            ),
             "ppl_baseline": tq.get("perplexity_baseline"),
             "measured_ratio": fid.get("compression_ratio"),
             "kv_ratio": fid.get("kv_compression_ratio"),
             "nominal_ratio": cost.get("theoretical_compression_ratio"),
             "retrieval_em": retr.get("exact_match_accuracy"),
-            "tokens_per_sec": thr.get("tokens_per_sec"),
+            "tokens_per_sec": thr.get("tokens_per_second"),
             "git_sha": p.get("git_sha"),
             "git_dirty": (p.get("git_state") or {}).get("dirty"),
         }
@@ -98,9 +121,15 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("results/c2_rank_transfer"))
     parser.add_argument("--n-boot", type=int, default=H1_FROZEN["n_boot"])
     parser.add_argument("--include-identity", action="store_true", help="Rank identity too (sanity only).")
+    parser.add_argument(
+        "--reference",
+        choices=("engine_identity", "uncompressed"),
+        default="engine_identity",
+        help="NLL reference: identity through the engine (default) or the full-forward baseline.",
+    )
     args = parser.parse_args()
 
-    cells_by_seed, side, problems = collect(_load(args.inputs))
+    cells_by_seed, side, problems = collect(_load(args.inputs), reference=args.reference)
     archs = sorted({a for a, _ in cells_by_seed})
     labels = sorted({lab for _, lab in cells_by_seed if args.include_identity or lab != BASELINE_LABEL})
     seeds = sorted({s for cell in cells_by_seed.values() for s in cell})
@@ -110,6 +139,7 @@ def main() -> None:
 
     report: dict = {
         "frozen_rule": H1_FROZEN,
+        "reference": args.reference,
         "architectures": archs,
         "compressors": complete,
         "dropped_incomplete_compressors": dropped,
@@ -124,7 +154,7 @@ def main() -> None:
         f"{a}/{lab}": {
             "n_seeds": len(side[(a, lab)]),
             **{k: _mean(v[k] for v in side[(a, lab)].values()) for k in (
-                "ppl", "ppl_baseline", "measured_ratio", "kv_ratio", "nominal_ratio", "retrieval_em", "tokens_per_sec")},
+                "ppl", "ppl_baseline", "delta_nll_vs_full_forward", "measured_ratio", "kv_ratio", "nominal_ratio", "retrieval_em", "tokens_per_sec")},
         }
         for (a, lab) in sorted(side)
     }

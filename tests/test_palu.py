@@ -188,13 +188,15 @@ def test_palu_incremental_seq_length_from_latent():
 
 def test_palu_memory_payload_uses_low_rank_latent():
     compressor = PaluCompressor(compression_rate=0.25, group_size=4)
-    key = torch.randn(1, 8, 64, 128)
-    value = torch.randn(1, 8, 64, 128)
+    key = torch.randn(1, 8, 512, 128)
+    value = torch.randn(1, 8, 512, 128)
     layer = compressor.compress(key, value)
     payload = layer.keys
     assert isinstance(payload, PaluLatentPayload)
-    assert payload.rank <= 32
-    assert payload.h_key.shape[1] == 64
+    # Joint SVD over 8 heads x 128 dims keeps 8*128*0.25 = 256 latent dims (audit B9),
+    # far below the 1024-dim flattened K/V.
+    assert payload.rank == 256
+    assert payload.h_key.shape[1] == 512
 
 
 # --- Cost accounting -----------------------------------------------------------
@@ -216,3 +218,22 @@ def test_palu_registry_factory():
     c = get_compressor("palu", compression_rate=0.3, group_size=2)
     assert c.name == "palu"
     assert c.compression_rate == 0.3
+
+
+# --- Audit B9: joint-SVD rank on multi-KV-head layers --------------------------
+
+
+@pytest.mark.parametrize("num_kv_heads", [1, 8])
+def test_palu_offline_ratio_matches_rate_for_multi_head_layers(num_kv_heads):
+    """compress() must keep num_kv_heads*head_dim*rate latent dims, so the measured ratio is
+    ~1/rate for any KV-head count (it was 1/rate * num_kv_heads before the fix)."""
+    torch.manual_seed(0)
+    seq, head_dim, rate = 512, 128, 0.25
+    key = torch.randn(1, num_kv_heads, seq, head_dim, dtype=torch.float16)
+    value = torch.randn(1, num_kv_heads, seq, head_dim, dtype=torch.float16)
+    compressor = PaluCompressor(compression_rate=rate, group_size=1)
+    compressed = compressor.compress(key, value)
+    payload = compressed.keys
+    assert payload.h_key.shape[-1] == int(num_kv_heads * head_dim * rate)
+    ratio = compressor.compression_ratio(key, value)
+    assert ratio == pytest.approx(1.0 / rate, rel=0.05)

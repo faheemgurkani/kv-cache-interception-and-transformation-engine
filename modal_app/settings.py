@@ -157,8 +157,26 @@ def active_modal_profile() -> str | None:
     return None
 
 
+def running_in_modal_container() -> bool:
+    """True inside a Modal container, where there is no ~/.modal.toml to check.
+
+    The image module (and therefore this guard) is imported again inside every container;
+    the account was already enforced on the launching machine, so the guard must not run
+    there (it previously failed every remote job with "Active Modal profile is None").
+    """
+    if os.environ.get("MODAL_IS_REMOTE") == "1" or os.environ.get("MODAL_TASK_ID"):
+        return True
+    try:
+        import modal
+    except ImportError:
+        return False
+    return not modal.is_local()
+
+
 def assert_expected_modal_profile() -> None:
     """Refuse to launch Modal work from the wrong account (runs must use faheemgurkani)."""
+    if running_in_modal_container():
+        return
     required = os.environ.get("KV_MODAL_PROFILE", "").strip() or REQUIRED_MODAL_PROFILE
     active = active_modal_profile()
     if active != required:

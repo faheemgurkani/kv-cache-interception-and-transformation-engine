@@ -140,6 +140,25 @@ class PaluCompressor(KVCompressor):
             return max(1, min(base, seq_len))
         return base
 
+    def joint_latent_rank(
+        self, layer: int = 0, *, num_kv_heads: int, head_dim: int, seq_len: int | None = None
+    ) -> int:
+        """Rank of the whole-layer SVD used by :meth:`compress` (offline FIDELITY path).
+
+        ``compress_kv_lowrank`` factorizes all KV heads jointly (``num_kv_heads * head_dim``
+        columns), so its rank must be the *total* latent width across head groups, not one
+        group's rank. Using the per-group rank over-compressed multi-KV-head models by the
+        number of groups (Qwen3-0.6B: 32x instead of 4x at rate 0.25; audit B9).
+        """
+        factors = self._layer_factors.get(layer)
+        if factors and factors.groups:
+            total = sum(int(group.rank) for group in factors.groups)
+        else:
+            total = max(1, int(num_kv_heads * head_dim * self.compression_rate))
+        if seq_len is not None:
+            total = min(total, int(seq_len))
+        return max(1, total)
+
     def theoretical_compression_ratio(self, *, context_length: int | None = None) -> float | None:
         if self.compression_rate <= 0:
             return None
@@ -188,7 +207,9 @@ class PaluCompressor(KVCompressor):
         value: torch.Tensor,
         layer: int = 0,
     ) -> CompressedKV:
-        rank = self.effective_rank(layer, seq_len=key.shape[2], head_dim=key.shape[3])
+        rank = self.joint_latent_rank(
+            layer, num_kv_heads=key.shape[1], head_dim=key.shape[3], seq_len=key.shape[2]
+        )
         payload = compress_kv_lowrank(key, value, rank=rank)
         return CompressedKV(
             keys=payload,

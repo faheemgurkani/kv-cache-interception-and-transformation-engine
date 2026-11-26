@@ -79,7 +79,7 @@ def eval_worker(job: dict) -> dict:
         model_volume.reload()
         results_volume.reload()
 
-        from compressors.registry import get_compressor
+        from compressors.registry import get_compressor, seeded_compressor_kwargs
         from eval.hardware.profile import collect_hardware_profile, hardware_metrics_enabled
         from eval.runner import EvaluationRunner
         from framework.config import load_eval_config, load_model_config
@@ -87,7 +87,10 @@ def eval_worker(job: dict) -> dict:
 
         model_path = _ensure_model_weights()
 
-        compressor = get_compressor(spec.compressor, **spec.get_compressor_kwargs())
+        compressor = get_compressor(
+            spec.compressor,
+            **seeded_compressor_kwargs(spec.compressor, spec.get_compressor_kwargs(), spec.eval_seed),
+        )
 
         model_layer = ModelLayer(model_path=model_path)
         runner = EvaluationRunner(
@@ -120,6 +123,7 @@ def eval_worker(job: dict) -> dict:
             collect_hardware_metrics=collect_hw,
             include_baselines=include_baselines,
             generated_tokens=spec.generated_tokens,
+            eval_seed=int(spec.eval_seed or 0),
         )
 
         payload = result.to_dict()

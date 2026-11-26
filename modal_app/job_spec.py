@@ -38,6 +38,9 @@ class EvalJobSpec:
     generated_tokens: int | None = None
     run_retrieval: bool = True
     run_instruction_following: bool = True
+    # Evaluation seed (context start document, synthetic-task RNG, compressor RNG via
+    # compressors.registry.seeded_compressor_kwargs). None = legacy single-seed job (0).
+    eval_seed: int | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -58,6 +61,10 @@ class EvalJobSpec:
 
     @property
     def result_stem(self) -> str:
+        stem = self._config_stem()
+        return stem if self.eval_seed is None else f"{stem}_s{int(self.eval_seed)}"
+
+    def _config_stem(self) -> str:
         if "token_budget" in self.compressor_kwargs:
             token_budget = int(self.compressor_kwargs["token_budget"])
             hsa_budget = int(self.compressor_kwargs.get("hsa_budget", token_budget))
@@ -151,12 +158,14 @@ def build_sweep_jobs(
     preset: str = "turboquant",
     skip_perplexity: bool = False,
     skip_throughput: bool = False,
+    seeds: list[int] | None = None,
 ) -> list[EvalJobSpec]:
     lengths = context_lengths or default_context_lengths()
     sweep_configs = get_sweep_configs(preset)
     options = get_preset_options(preset)
+    seed_values: list[int | None] = list(seeds) if seeds else [None]
     jobs: list[EvalJobSpec] = []
-    for ctx in lengths:
+    for ctx, seed in [(c, s) for s in seed_values for c in lengths]:
         for label, cfg in sweep_configs:
             if labels and label not in labels:
                 continue
@@ -182,6 +191,7 @@ def build_sweep_jobs(
                     generated_tokens=job_opts.get("generated_tokens"),
                     run_retrieval=bool(job_opts.get("run_retrieval", True)),
                     run_instruction_following=bool(job_opts.get("run_instruction_following", True)),
+                    eval_seed=seed,
                 )
             )
     return jobs

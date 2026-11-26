@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 import setup_path  # noqa: F401
-from compressors.registry import COMPRESSORS, get_compressor
+from compressors.registry import COMPRESSORS, get_compressor, seeded_compressor_kwargs
 from eval.runner import EvaluationRunner
 from framework.config import load_eval_config, load_model_config
 from reporting.reporter import ResultReporter
@@ -76,6 +76,12 @@ def main() -> None:
     )
     parser.add_argument("--group-size", type=int, default=None, help="Palu G-LRD group size (default 4).")
     parser.add_argument("--include-baselines", action="store_true", help="Also run uncompressed baseline PPL/throughput.")
+    parser.add_argument(
+        "--eval-seed",
+        type=int,
+        default=0,
+        help="Evaluation seed: context start document, synthetic-task RNG and (TurboQuant/QJL) compressor RNG.",
+    )
     parser.add_argument("--output", default="eval_results", help="Output filename stem.")
     args = parser.parse_args()
 
@@ -94,7 +100,9 @@ def main() -> None:
         kwargs["compression_rate"] = args.compression_rate
     if args.group_size is not None:
         kwargs["group_size"] = args.group_size
-    compressor = get_compressor(args.compressor, **kwargs)
+    compressor = get_compressor(
+        args.compressor, **seeded_compressor_kwargs(args.compressor, kwargs, args.eval_seed)
+    )
     runner = EvaluationRunner(compressor=compressor)
 
     run_kwargs = {
@@ -111,6 +119,7 @@ def main() -> None:
         "collect_hardware_metrics": args.hardware_metrics or None,
         "run_cost": not args.skip_cost,
         "include_baselines": args.include_baselines,
+        "eval_seed": args.eval_seed,
     }
 
     if args.all_context_lengths:

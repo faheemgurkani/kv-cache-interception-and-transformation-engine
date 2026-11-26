@@ -14,6 +14,9 @@ Usage:
   # RocketKV sweep (9 jobs: 3 configs × 3 context lengths)
   modal run --detach modal_app/sweep.py::main --preset rocketkv --output phase5_modal_rocketkv
 
+  # Seeded sweep (C2 pilot): one job per config × ctx × seed
+  modal run modal_app/sweep.py::main --preset c2_pilot --context-lengths 2048 --seeds 0,1,2 --sync
+
   # Subset sweep
   modal run --detach modal_app/sweep.py --preset rocketkv --context-lengths 128,512 --labels rocketkv_r50
 
@@ -44,12 +47,14 @@ def main(
     skip_perplexity: bool = False,
     skip_throughput: bool = False,
     output: str = "phase5_modal_sweep",
+    seeds: str = "",
 ):
     lengths = (
         [int(item.strip()) for item in context_lengths.split(",") if item.strip()]
         if context_lengths.strip()
         else default_context_lengths()
     )
+    seed_list = [int(item.strip()) for item in seeds.split(",") if item.strip()] or None
     label_filter = [item.strip() for item in labels.split(",") if item.strip()] or None
     sweep_configs = get_sweep_configs(preset)
 
@@ -59,6 +64,7 @@ def main(
         preset=preset,
         skip_perplexity=skip_perplexity,
         skip_throughput=skip_throughput,
+        seeds=seed_list,
     )
 
     if resume and not no_resume:
@@ -69,9 +75,10 @@ def main(
             return
 
     job_dicts = [job.to_dict() for job in jobs]
+    n_seeds = len(seed_list) if seed_list else 1
     print(
         f"Preset '{preset}': {len(sweep_configs)} configs × {len(lengths)} context lengths "
-        f"= {len(sweep_configs) * len(lengths)} total grid jobs."
+        f"× {n_seeds} seeds = {len(sweep_configs) * len(lengths) * n_seeds} total grid jobs."
     )
     print(f"Submitting {len(job_dicts)} eval jobs to Modal ({'sync' if sync else 'spawn'} mode).")
 

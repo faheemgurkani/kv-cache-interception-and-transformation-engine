@@ -44,6 +44,9 @@ class PerplexityResult:
     n_tokens: int
     nll_sum: float
     prefill_tokens: int = 0
+    # Per-position NLLs in scoring order (targets P .. seq_len-1). Paired across compressors
+    # for the same text, so per-token differences support a block bootstrap (rank stats, R8).
+    token_nlls: list[float] | None = None
 
     def __float__(self) -> float:
         return self.perplexity
@@ -100,13 +103,15 @@ def evaluate_perplexity_baseline_result(
     logits = model_layer.model(ids).logits  # [1, T, V]
     pred = logits[0, prefill_len - 1 : seq_len - 1, :].float()
     target = ids[0, prefill_len:seq_len]
-    nll_sum = F.cross_entropy(pred, target, reduction="sum").item()
+    token_nlls = F.cross_entropy(pred, target, reduction="none").tolist()
+    nll_sum = float(sum(token_nlls))
     n_tokens = int(target.numel())
     return PerplexityResult(
         perplexity=math.exp(nll_sum / n_tokens),
         n_tokens=n_tokens,
         nll_sum=nll_sum,
         prefill_tokens=prefill_len,
+        token_nlls=token_nlls,
     )
 
 
@@ -160,8 +165,7 @@ def evaluate_perplexity_result(
         position_ids=torch.arange(prefill_len, device=device, dtype=torch.long).unsqueeze(0),
     )
     # The last prefill logit predicts token `prefill_len` (first scored position).
-    nll_sum = F.cross_entropy(logits[:, -1, :].float(), ids[:, prefill_len], reduction="sum").item()
-    n_tokens = 1
+    token_nlls = [F.cross_entropy(logits[:, -1, :].float(), ids[:, prefill_len], reduction="sum").item()]
 
     for pos in range(prefill_len, seq_len - 1):
         logits, cache = engine.step(
@@ -170,12 +174,16 @@ def evaluate_perplexity_result(
             compressed_cache=cache,
             position_ids=torch.tensor([[pos]], device=device, dtype=torch.long),
         )
-        nll_sum += F.cross_entropy(logits[:, -1, :].float(), ids[:, pos + 1], reduction="sum").item()
-        n_tokens += 1
+        token_nlls.append(
+            F.cross_entropy(logits[:, -1, :].float(), ids[:, pos + 1], reduction="sum").item()
+        )
 
+    nll_sum = float(sum(token_nlls))
+    n_tokens = len(token_nlls)
     return PerplexityResult(
         perplexity=math.exp(nll_sum / n_tokens),
         n_tokens=n_tokens,
         nll_sum=nll_sum,
         prefill_tokens=prefill_len,
+        token_nlls=token_nlls,
     )

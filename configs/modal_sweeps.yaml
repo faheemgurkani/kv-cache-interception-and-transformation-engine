@@ -121,6 +121,33 @@ presets:
       seed: 42
       proj_dim: 16384
 
+  # C2 pilot (work package R12; design frozen 2026-11-25 in
+  # docs/RESEARCH_REFRAME_AND_PRIOR_ART.md §5.1). One compressor per mechanism family, all at a
+  # matched NOMINAL 4x KV budget at ctx 2048 (TQ 16/4 bits; SnapKV/RocketKV 2048/512 tokens;
+  # Palu rank rate 0.25). QJL is excluded: its ratio is fixed (~1.9x) and cannot be matched.
+  # Run with --context-lengths 2048 --seeds 0,1,2 once per model (KV_MODEL_CONFIG/KV_MODAL_CONFIG).
+  c2_pilot:
+    - label: identity_baseline
+      name: identity
+    - label: tq_full_b4
+      name: turboquant
+      stage: full
+      bitwidth: 4
+    - label: snapkv_c512
+      name: snapkv
+      max_capacity_prompt: 512
+      window_size: 32
+      kernel_size: 5
+    - label: rocketkv_b512
+      name: rocketkv
+      token_budget: 512
+      hsa_budget: 512
+      window_size: 32
+    - label: palu_cr25
+      name: palu
+      compression_rate: 0.25
+      group_size: 1
+
 preset_options:
   taxonomy_smoke:
     run_reasoning: true
@@ -138,3 +165,10 @@ preset_options:
     run_memory_bandwidth: false
     run_instruction_following: false
     generated_tokens: 8
+  c2_pilot:
+    run_reasoning: false
+    run_kernel_cost: false
+    run_memory_bandwidth: true
+    run_retrieval: true
+    run_instruction_following: true
+    generated_tokens: 64

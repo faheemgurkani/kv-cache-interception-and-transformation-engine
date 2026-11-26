@@ -1,0 +1,162 @@
+"""C2 rank-transfer analysis (R8/R12): per-architecture compressor rankings and pairwise
+Kendall tau-b with Bonferroni-adjusted hierarchical-bootstrap CIs.
+
+Inputs are Modal job payloads (per-job JSON or merged ``{"results": [...]}`` reports) from
+any number of models. Each payload must carry ``behavior.task_quality.token_nlls`` and
+``token_nlls_baseline`` (written since the 2026-11-25 seed/NLL change) and
+``job.eval_seed``.
+
+Usage:
+  .venv/bin/python scripts/analyze_rank_transfer.py results/c2_pilot_*/ --output results/c2_pilot_analysis
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from eval.cross_dim.rank_transfer import (  # noqa: E402
+    H1_FROZEN,
+    h1_verdict,
+    pairwise_rank_agreement,
+    rankings,
+    score_table,
+)
+from modal_app.merge import load_payloads_from_directory  # noqa: E402
+
+# Architecture class per checkpoint (docs/architecture/MODEL_ARCHITECTURE_MATRIX.md).
+ARCH_BY_MODEL = {
+    "allenai/OLMo-2-0425-1B": "mha_olmo2",
+    "Qwen/Qwen3-0.6B": "gqa_qwen3",
+    "google/gemma-3-270m": "mqa_swa_gemma3",
+    "tiiuae/Falcon-H1-0.5B-Base": "hybrid_mamba2_falcon_h1",
+}
+BASELINE_LABEL = "identity_baseline"
+
+
+def _load(paths: list[Path]) -> list[dict]:
+    payloads: list[dict] = []
+    for path in paths:
+        if path.is_dir():
+            payloads.extend(load_payloads_from_directory(path))
+        else:
+            data = json.loads(path.read_text())
+            payloads.extend(data["results"] if isinstance(data, dict) and "results" in data else [data])
+    return [p for p in payloads if p.get("status", "ok") == "ok"]
+
+
+def collect(payloads: list[dict]) -> tuple[dict, dict, list[str]]:
+    """cells[(arch, label)] = per-seed lists of paired per-token NLL deltas; plus a side table."""
+    cells: dict[tuple[str, str], dict[int, list[float]]] = defaultdict(dict)
+    side: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
+    problems: list[str] = []
+    for p in payloads:
+        arch = ARCH_BY_MODEL.get(p.get("model_name"), p.get("model_name") or "unknown")
+        label = p.get("label")
+        seed = int((p.get("job") or {}).get("eval_seed") or 0)
+        tq = ((p.get("behavior") or {}).get("task_quality")) or {}
+        comp, base = tq.get("token_nlls"), tq.get("token_nlls_baseline")
+        if not comp or not base or len(comp) != len(base):
+            problems.append(f"{arch}/{label}/s{seed}: missing or unpaired token NLLs")
+            continue
+        if seed in cells[(arch, label)]:
+            problems.append(f"{arch}/{label}/s{seed}: duplicate payload (kept the first)")
+            continue
+        cells[(arch, label)][seed] = [c - b for c, b in zip(comp, base)]
+        fid = (p.get("fidelity") or {}).get("memory") or {}
+        cost = ((p.get("cost") or {}).get("compression")) or {}
+        retr = (p.get("behavior") or {}).get("retrieval") or {}
+        thr = ((p.get("system") or {}).get("throughput")) or {}
+        side[(arch, label)][seed] = {
+            "ppl": tq.get("perplexity"),
+            "ppl_baseline": tq.get("perplexity_baseline"),
+            "measured_ratio": fid.get("compression_ratio"),
+            "kv_ratio": fid.get("kv_compression_ratio"),
+            "nominal_ratio": cost.get("theoretical_compression_ratio"),
+            "retrieval_em": retr.get("exact_match_accuracy"),
+            "tokens_per_sec": thr.get("tokens_per_sec"),
+            "git_sha": p.get("git_sha"),
+            "git_dirty": (p.get("git_state") or {}).get("dirty"),
+        }
+    return cells, side, problems
+
+
+def _mean(values):
+    vals = [v for v in values if isinstance(v, (int, float)) and not math.isnan(v)]
+    return sum(vals) / len(vals) if vals else None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", nargs="+", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("results/c2_rank_transfer"))
+    parser.add_argument("--n-boot", type=int, default=H1_FROZEN["n_boot"])
+    parser.add_argument("--include-identity", action="store_true", help="Rank identity too (sanity only).")
+    args = parser.parse_args()
+
+    cells_by_seed, side, problems = collect(_load(args.inputs))
+    archs = sorted({a for a, _ in cells_by_seed})
+    labels = sorted({lab for _, lab in cells_by_seed if args.include_identity or lab != BASELINE_LABEL})
+    seeds = sorted({s for cell in cells_by_seed.values() for s in cell})
+    complete = [lab for lab in labels if all((a, lab) in cells_by_seed for a in archs)]
+    dropped = sorted(set(labels) - set(complete))
+    cells = {key: [v[s] for s in sorted(v)] for key, v in cells_by_seed.items()}
+
+    report: dict = {
+        "frozen_rule": H1_FROZEN,
+        "architectures": archs,
+        "compressors": complete,
+        "dropped_incomplete_compressors": dropped,
+        "seeds": seeds,
+        "problems": problems,
+        "provenance": sorted({(v["git_sha"], v["git_dirty"]) for cell in side.values() for v in cell.values()}, key=str),
+    }
+    table = score_table(cells, archs, complete) if complete else {}
+    report["delta_nll"] = table
+    report["rankings"] = rankings(table) if table else {}
+    report["cells"] = {
+        f"{a}/{lab}": {
+            "n_seeds": len(side[(a, lab)]),
+            **{k: _mean(v[k] for v in side[(a, lab)].values()) for k in (
+                "ppl", "ppl_baseline", "measured_ratio", "kv_ratio", "nominal_ratio", "retrieval_em", "tokens_per_sec")},
+        }
+        for (a, lab) in sorted(side)
+    }
+    if len(archs) >= 2 and len(complete) >= 3:
+        pairs = pairwise_rank_agreement(cells, archs, complete, n_boot=args.n_boot)
+        report["pairs"] = [p.to_dict() for p in pairs]
+        report["h1_rule_applied"] = h1_verdict(pairs)
+    else:
+        report["pairs"] = []
+        report["h1_rule_applied"] = "not_computable"
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    json_path = args.output.with_suffix(".json")
+    json_path.write_text(json.dumps(report, indent=2, default=str))
+
+    lines = [f"# C2 rank transfer — {', '.join(archs)}", "", f"Seeds: {seeds}; compressors: {complete}", ""]
+    lines += ["| Architecture | Ranking (best → worst, by mean ΔNLL) |", "|---|---|"]
+    lines += [f"| {a} | {' > '.join(r)} |" for a, r in report["rankings"].items()]
+    lines += ["", "| Pair | Kendall τ-b | Adjusted CI | P(τ<1) |", "|---|---|---|---|"]
+    lines += [
+        f"| {p['arch_a']} vs {p['arch_b']} | {p['estimate']:.2f} | [{p['ci_low']:.2f}, {p['ci_high']:.2f}] "
+        f"({p['confidence']:.3f}) | {p['prob_below_one']:.2f} |"
+        for p in report["pairs"]
+    ]
+    lines += ["", f"Frozen H1 rule applied: **{report['h1_rule_applied']}**"]
+    if problems or dropped:
+        lines += ["", "Problems: " + "; ".join(problems + [f"dropped {d}" for d in dropped])]
+    md_path = args.output.with_suffix(".md")
+    md_path.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    print(f"\nJSON: {json_path}\nMarkdown: {md_path}")
+
+
+if __name__ == "__main__":
+    main()

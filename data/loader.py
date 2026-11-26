@@ -37,15 +37,37 @@ def iter_nonempty_texts(dataset) -> list[str]:
     return texts
 
 
+def context_start_index(num_texts: int, seed: int = 0) -> int:
+    """First WikiText-2 document of the evaluation context for an evaluation seed.
+
+    Seed 0 keeps the historical behavior (start at the first non-empty document). Any other
+    seed picks a deterministic start in the first half of the split, so different seeds
+    score different text while every compressor sees the same text for a given seed.
+    """
+    if seed == 0 or num_texts <= 1:
+        return 0
+    import random
+
+    return random.Random(seed).randrange(max(1, num_texts // 2))
+
+
 def build_long_context_ids(
     tokenizer: PreTrainedTokenizerBase,
     dataset,
     target_length: int,
     separator: str = "\n\n",
+    seed: int = 0,
 ) -> torch.LongTensor:
-    """Concatenate WikiText-2 samples until reaching target_length tokens."""
+    """Concatenate WikiText-2 samples until reaching target_length tokens.
+
+    ``seed`` selects the starting document (see :func:`context_start_index`); the split is
+    read in order from there, wrapping around to the beginning if needed.
+    """
+    texts = iter_nonempty_texts(dataset)
+    start = context_start_index(len(texts), seed)
+    texts = texts[start:] + texts[:start]
     pieces: list[str] = []
-    for text in iter_nonempty_texts(dataset):
+    for text in texts:
         pieces.append(text)
         candidate = separator.join(pieces)
         token_ids = tokenizer(candidate, return_tensors="pt", add_special_tokens=False).input_ids

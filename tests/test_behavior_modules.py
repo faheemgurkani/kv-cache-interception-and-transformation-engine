@@ -144,7 +144,10 @@ def test_evaluate_behavior_wiring_respects_flags(monkeypatch):
         "eval.behavior.evaluate_perplexity_result",
         lambda *a, **k: PerplexityResult(perplexity=2.0, n_tokens=4, nll_sum=2.8, prefill_tokens=3),
     )
-    monkeypatch.setattr("eval.behavior.evaluate_perplexity_baseline", lambda *a, **k: 2.1)
+    monkeypatch.setattr(
+        "eval.behavior.evaluate_perplexity_baseline_result",
+        lambda *a, **k: PerplexityResult(perplexity=2.1, n_tokens=4, nll_sum=2.9, prefill_tokens=3),
+    )
     monkeypatch.setattr(
         "eval.behavior.evaluate_retrieval",
         lambda *a, **k: RetrievalMetrics(0.5, 128, 1, 1.0),

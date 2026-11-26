@@ -334,6 +334,7 @@ def build_controlled_conditions(
     run_gpu_utilization: bool = False,
     run_cost: bool = True,
     git_sha: str | None = None,
+    eval_seed: int = DEFAULT_EVAL_SEED,
 ) -> ControlledInterceptionContract:
     """Build the Phase 7 controlled-conditions contract for one evaluation run."""
     wikitext_cfg = eval_config.get("wikitext", {})
@@ -407,13 +408,17 @@ def build_controlled_conditions(
         "evaluation_orchestrator": "eval/runner.py",
         "kv_interception_engine": "framework/kv_engine.py",
         "git_sha": git_sha,
-        "seed": DEFAULT_EVAL_SEED,
+        "seed": eval_seed,
         "seeds": {
-            "retrieval": DEFAULT_EVAL_SEED,
-            "reasoning": DEFAULT_EVAL_SEED,
-            "instruction_following": DEFAULT_EVAL_SEED,
+            "retrieval": eval_seed,
+            "reasoning": eval_seed,
+            "instruction_following": eval_seed,
             "decoding": "greedy (no sampling)",
-            "data_order": "deterministic (WikiText-2 test split, in order)",
+            "data_order": (
+                "deterministic (WikiText-2 test split, in order)"
+                if eval_seed == DEFAULT_EVAL_SEED
+                else f"deterministic (WikiText-2 test split, in order from the seed-{eval_seed} start document; data/loader.py::context_start_index)"
+            ),
         },
         "paper_contract": paper_contract,
     }

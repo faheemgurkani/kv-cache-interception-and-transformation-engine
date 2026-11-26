@@ -142,11 +142,12 @@ class EvaluationRunner:
         self.compressor = compressor or get_compressor("identity")
         self.dataset = load_wikitext2()
 
-    def build_context(self, context_length: int) -> torch.LongTensor:
+    def build_context(self, context_length: int, seed: int = 0) -> torch.LongTensor:
         return build_long_context_ids(
             self.model_layer.tokenizer,
             self.dataset,
             target_length=context_length,
+            seed=seed,
         ).to(self.model_layer.device)
 
     def run(
@@ -171,6 +172,7 @@ class EvaluationRunner:
         include_baselines: bool = False,
         perplexity_stride: int | None = None,
         generated_tokens: int | None = None,
+        eval_seed: int = 0,
     ) -> EvaluationResult:
         from framework.attention_patches import ensure_vanilla_attention
 
@@ -179,7 +181,7 @@ class EvaluationRunner:
         except AttributeError:
             pass
 
-        input_ids = self.build_context(context_length)
+        input_ids = self.build_context(context_length, seed=eval_seed)
         stride = perplexity_stride or self.eval_config.get("perplexity_stride", 512)
         num_new_tokens = generated_tokens or self.eval_config.get("generated_tokens", 64)
         attn_window = attention_fidelity_window(self.eval_config, context_length)
@@ -238,6 +240,7 @@ class EvaluationRunner:
                 include_baseline=include_baselines,
                 perplexity_stride=stride,
                 context_length=context_length,
+                seed=eval_seed,
             )
 
         system: SystemMetrics | None = None
@@ -301,6 +304,7 @@ class EvaluationRunner:
             perplexity_stride=stride,
             generation_length=num_new_tokens,
             git_sha=git_sha,
+            eval_seed=eval_seed,
             run_fidelity=run_fidelity,
             run_behavior=run_behavior,
             run_perplexity=run_perplexity,

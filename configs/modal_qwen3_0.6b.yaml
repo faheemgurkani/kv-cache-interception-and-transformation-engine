@@ -1,0 +1,29 @@
+# Modal GPU eval for the shortlist model configs/model_qwen3_0.6b.yaml (C2 pilot, R12).
+#
+# Activate with: KV_MODAL_CONFIG=configs/modal_qwen3_0.6b.yaml KV_MODEL_CONFIG=configs/model_qwen3_0.6b.yaml
+# Weights are downloaded into the model volume on first use (modal_app/worker.py::ensure_model).
+
+gpu: a10g
+gpu_fallbacks:
+  - a10g
+
+timeout_hours: 3
+
+hardware:
+  reference_gpu: NVIDIA A10G
+  single_gpu_policy: true
+  multi_gpu_matrix: false
+  collect_peak_memory: true
+  collect_gpu_utilization: true
+
+# KPI gating OFF: every method gets the same KPI set and the uncompressed baselines
+# (audit S4). The job JSON records what ran under `kpi_effective`.
+kpi_gating:
+  skip_extra_passes_ctx_ge: null
+
+volumes:
+  model: kv-engine-qwen3-0.6b
+  results: kv-engine-results-qwen3_0.6b
+
+secrets:
+  huggingface: huggingface-secret

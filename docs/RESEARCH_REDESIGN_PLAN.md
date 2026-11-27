@@ -34,17 +34,17 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked · ⤵ supers
 |---|---|---|---|
 | **R0** | Adopt reframe; align all plans and docs | ✅ 2026-11-24 | This Part 0; banners in affected docs |
 | **R1** | Fix audit bugs B1–B8, S1–S4, P1, P2, F1, R1 | ✅ local, committed (#201–#204) | `audits/GEMMA3_POST_OVERHAUL_AUDIT.md` |
-| **R2** | Verify audit fixes on Modal (`audit_verify` preset, ctx 128, ≤ 3 jobs) | ⛔ | Last log entry (2026-10-02): Modal workspace paused. Resume, then run the preset |
+| **R2** | Verify audit fixes on Modal (`audit_verify` preset, ctx 128, ≤ 3 jobs) | ✅ 2026-11-27 | Account `i220485`, clean commit `3523079`: `qjl_wide` perplexity 31.7 vs baseline 28.5, `qjl_default` 1,736 (B3/B8 behave as predicted). Two infra bugs found on the way (M1 guard, broken command); see the audit's verification log |
 | **R3** | Re-measure legacy Qwen3-1.7B / OLMo2-1B sweeps (audit item L1) | ⤵ | Superseded by R13. Legacy Qwen3-1.7B is not in the reframe grid; OLMo2-1B (`allenai/OLMo-2-0425-1B`) is re-run as the MHA shortlist model. Legacy numbers stay historical only |
 | **R4** | Freeze hypotheses H1–H6 before any grid run | ✅ 2026-11-25 | Decision rules, common definitions (ΔNLL, nominal budgets 2/4/8×, seeds 0–4, ctx 512/2048/4096, bootstrap + Bonferroni) and the pilot design in [`RESEARCH_REFRAME_AND_PRIOR_ART.md` §5.1–5.2](RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25). Amendments must be dated and made before R13 |
-| **R5** | Long-context support ≥ 2–4K (configs, VRAM/runtime feasibility, QJL decode cost) | ❌ | Engine E2 |
+| **R5** | Long-context support ≥ 2–4K (configs, VRAM/runtime feasibility, QJL decode cost) | 🟡 2K in progress | Engine E2; 2K checked by the pilot's seed-0 stage; 4K and OLMo2 open |
 | **R6** | GDN hybrid model (e.g. Qwen3.5 sub-2B) through Gates A–C | ❌ | Engine E3; transformers support to verify first |
 | **R7** | Native MLA latent interception (TinyDeepSeek Gate C) | ❌ | Engine E4. Required for H3; if not done, the MLA claim becomes a disclosure only |
-| **R8** | Rank statistics: Spearman/Kendall, bootstrap CIs, held-out prediction | ❌ | Engine E5; `eval/cross_dim/correlation.py` is Pearson-only today |
+| **R8** | Rank statistics: Spearman/Kendall, bootstrap CIs, held-out prediction | 🟡 C2 part done | Engine E5: Kendall/Spearman with bootstrap CIs and the frozen H1 rule exist; held-out prediction and per-mechanism ρ (H4) open |
 | **R9** | Claimed-vs-realized savings table (nominal KV ratio vs total-state ratio) | 🟡 | Engine E6; metrics exist in `eval/fidelity/memory.py`, no table/export |
 | **R10** | Calibration-cost break-even calculation | ❌ | Engine E7; `eval/cost/` has the inputs |
 | **R11** | Grid design: configs × budgets × seeds (Phase 8 un-frozen) | ❌ | Engine E8 + `configs/modal_sweeps.yaml` presets |
-| **R12** | C2 pilot: 3 architectures × 4 compressors × 3 seeds at 2K | ❌ | Needs R2, R5, R8. Decides early whether rankings move |
+| **R12** | C2 pilot: 3 architectures × 4 compressors × 3 seeds at 2K | 🟡 running (from 2026-11-27) | Design frozen in [reframe doc §5.2](RESEARCH_REFRAME_AND_PRIOR_ART.md#52-c2-pilot-design-r12-frozen-2026-11-25); preset `c2_pilot`; account `i220485`; seed 0 (15 jobs) first, then seeds 1–2. Exploratory only |
 | **R13** | Full clean-commit grid (5–6 models) | ❌ | Needs R2, R4, R5, R6, R11; only when the user explicitly approves a full sweep |
 | **R14** | Real long-context retrieval task (RULER/NIAH-style) | 🟡 | Synthetic needle task exists (`eval/behavior/retrieval.py`); needs ≥ 2K and a RULER-style variant |
 | **R15** | Bibliography: add 2025–2026 competitors | 🟡 | Survey done (reframe doc §7–8); `reference.bib` lacks Rethinking, SCBench, KVPress, KV-CoRE, KVDiagnosis, Marconi, KVzip, Hold Onto That Thought, Oaken, RIFT, JSSA, EdgeLLM-Nano, Shin. 46 PDFs in `literature/papers/` |

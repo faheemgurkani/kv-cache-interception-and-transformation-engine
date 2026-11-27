@@ -7,7 +7,7 @@ gpu: a10g
 gpu_fallbacks:
   - a10g
 
-timeout_hours: 3
+timeout_hours: 8  # TurboQuant at 2K exceeded 3 h on the naive Mamba path (pilot s0, 2026-11-27)
 
 hardware:
   reference_gpu: NVIDIA A10G

@@ -287,6 +287,12 @@ def project_attention_states(
     if ops.qk_norm_layout == "mla":
         return project_mla_qkv(attn, hidden_states, cos, sin, config or attn.config, ops)
     query_states, key_states, value_states = project_qkv(attn, hidden_states, ops)
+    # Falcon-H1 scales K by ``config.key_multiplier`` (0.39 for the 0.5B checkpoint)
+    # before RoPE. Omitting it made every patched path (SnapKV / RocketKV / QJL) attend
+    # with 2.56x-sharpened logits (audit B13).
+    key_multiplier = getattr(attn, "key_multiplier", None)
+    if key_multiplier is not None and float(key_multiplier) != 1.0:
+        key_states = key_states * key_multiplier
     query_states, key_states = ops.apply_rotary_pos_emb(query_states, key_states, cos, sin)
     return query_states, key_states, value_states
 

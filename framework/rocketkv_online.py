@@ -5,6 +5,7 @@ from __future__ import annotations
 import torch
 
 from compressors.rocketkv import RocketKVCompressor
+from framework.attention_patches import window_truncated_layer
 from framework.model_adapter import (
     attention_call_kwargs,
     load_attention_ops,
@@ -34,6 +35,7 @@ def apply_online_kv_sparsity(
         value,
         layer=layer_idx,
         global_indices=global_indices,
+        query=query,
     )
     key, value, mask_local = compressor.apply_stage2(
         query,
@@ -152,7 +154,12 @@ def enable_rocketkv_online(model, compressor: RocketKVCompressor) -> None:
                     )
 
                 q_len = query_states.shape[2]
-                if q_len > 1:
+                if window_truncated_layer(model, past_key_values, layer_index, key_states.shape[2]):
+                    # Filled local-window layer: its cache already is the recent window, so
+                    # neither stage-1 eviction nor HSA applies (audit B10).
+                    compressor.passthrough_layers.add(layer_index)
+                elif q_len > 1:
+                    compressor.passthrough_layers.discard(layer_index)
                     # Prefill / multi-token step: attend over the full, causal K/V and apply
                     # stage-1 eviction only to what is *stored* for later decode. Sparsifying
                     # before attention let early queries see future tokens through a
@@ -166,6 +173,7 @@ def enable_rocketkv_online(model, compressor: RocketKVCompressor) -> None:
                     )
                     _write_sparse_cache(past_key_values, layer_index, stored_key, stored_value)
                 else:
+                    compressor.passthrough_layers.discard(layer_index)
                     key_states, value_states, kept_indices = apply_online_kv_sparsity(
                         compressor,
                         layer_index,

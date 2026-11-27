@@ -53,6 +53,8 @@ class RocketKVCompressor(KVCompressor):
             dynamic_top_k=dynamic_top_k,
         )
         self._layer_state: dict[int, RocketKVLayerState] = {}
+        # Sliding-window layers (Gemma3) that the online patch leaves uncompressed.
+        self.passthrough_layers: set[int] = set()
 
     def reset_state(self) -> None:
         self._layer_state.clear()
@@ -156,8 +158,10 @@ class RocketKVCompressor(KVCompressor):
         layer: int = 0,
         global_indices: torch.Tensor | None = None,
         prior_payload: RocketKVLayerPayload | None = None,
+        query: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Permanent selection with lock-after-budget semantics."""
+        """Permanent selection with lock-after-budget semantics. ``query`` (online path)
+        switches the stage-1 score to window-query attention (audit B12)."""
         state = self._state(layer)
         seq_len = key.shape[2]
         if global_indices is None:
@@ -172,6 +176,7 @@ class RocketKVCompressor(KVCompressor):
                 value,
                 self.token_budget,
                 global_indices=global_indices,
+                query=query,
             )
             state.stage1_locked = True
             window_size = min(self.window_size, kept_global.numel())
@@ -320,10 +325,33 @@ class RocketKVCompressor(KVCompressor):
     ) -> CompressedKV:
         """Physical eviction entry point used by KVCacheEngine after each step."""
         orig_len = original_seq_len or key.shape[2]
+        state = self._state(layer)
+        if layer in self.passthrough_layers:
+            stored = key.shape[2]
+            indices = torch.arange(max(0, orig_len - stored), max(orig_len, stored), dtype=torch.long)[-stored:]
+            state.current_global = indices
+            state.logical_seq_len = orig_len
+            payload = self._build_payload(indices, key, value, orig_len, layer)
+            return CompressedKV(
+                keys=payload,
+                values=payload,
+                original_shape=(key.shape[0], key.shape[1], orig_len, key.shape[3]),
+                nbytes=payload.nbytes,
+                bitwidth=self.bitwidth,
+                layer=layer,
+            )
+        global_indices = None
+        if state.current_global.numel() == key.shape[2]:
+            # The online attention patch already ran stage 1 in this step and recorded
+            # which global positions the stored keys now hold. The prior payload's indices
+            # are one step stale: reusing them mislabels the new token and every later
+            # window / permanent-prefix choice (audit B11).
+            global_indices = state.current_global.to(key.device)
         _, kept_key, kept_value, kept_global, _ = self.apply_stage1(
             key,
             value,
             layer=layer,
+            global_indices=global_indices,
             prior_payload=prior_payload,
         )
         state = self._state(layer)

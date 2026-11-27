@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import torch
+import torch.nn.functional as F
 
 from framework.storage_accounting import bits_to_bytes, float32_storage_bits
 
@@ -52,9 +53,11 @@ class TokenSelector:
         min_keep: int = 1,
         *,
         keep_ratio: float | None = None,
+        kernel_size: int = 5,
     ) -> None:
         self.window_size = window_size
         self.min_keep = min_keep
+        self.kernel_size = int(kernel_size)
         self.keep_ratio = keep_ratio  # legacy only
 
     def score_prefix_tokens(
@@ -62,10 +65,48 @@ class TokenSelector:
         prefix_keys: torch.Tensor,
         window_keys: torch.Tensor,
     ) -> torch.Tensor:
-        """Score prefix keys by dot-product with mean window key (per head)."""
+        """Query-free fallback: dot-product with the mean window key (per head).
+
+        Used only where no queries exist (the offline FIDELITY round trip). It is a poor
+        importance proxy: on Qwen3 it dropped the attention-sink token in 25 of 28 layers
+        (audit B12), so the online path scores with window queries instead.
+        """
         window_anchor = window_keys.float().mean(dim=2, keepdim=True)
         scores = (prefix_keys.float() * window_anchor).sum(dim=-1)
         return scores.mean(dim=1)
+
+    def score_prefix_tokens_from_queries(
+        self,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        prefix_len: int,
+    ) -> torch.Tensor:
+        """SnapKV-style stage-1 vote (RocketKV's SnapKV++ stage): attention of the last
+        observation-window queries over the prefix, summed over the window, max-pooled
+        along the sequence, then averaged over KV heads, since RocketKV keeps one index set
+        per layer. Returns ``[batch, prefix_len]``."""
+        num_q, num_kv = query.shape[1], key.shape[1]
+        q = query.float()
+        if num_q != num_kv and num_q % num_kv == 0:
+            b, _, q_len, d = q.shape
+            q = q.view(b, num_kv, num_q // num_kv, q_len, d).mean(dim=2)
+        elif num_q != num_kv:
+            q = q[:, :num_kv]
+        kv_len = key.shape[2]
+        w = min(self.window_size, q.shape[2], kv_len)
+        q_win = q[:, :, -w:, :]
+        scores = torch.matmul(q_win, key.float().transpose(-2, -1)) / (q.shape[-1] ** 0.5)
+        # Causal mask inside the window: window query i (absolute kv_len - w + i) sees keys <= it.
+        q_pos = torch.arange(kv_len - w, kv_len, device=key.device).unsqueeze(-1)
+        k_pos = torch.arange(kv_len, device=key.device).unsqueeze(0)
+        scores = scores.masked_fill(k_pos > q_pos, float("-inf"))
+        vote = torch.softmax(scores, dim=-1)[..., :prefix_len].sum(dim=-2)  # [b, h, prefix]
+        if self.kernel_size > 1 and prefix_len > 1:
+            b, h, n = vote.shape
+            vote = F.max_pool1d(
+                vote.reshape(b * h, 1, n), kernel_size=self.kernel_size, stride=1, padding=self.kernel_size // 2
+            ).reshape(b, h, -1)[..., :n]
+        return vote.mean(dim=1)
 
     def select_with_budget(
         self,
@@ -73,9 +114,11 @@ class TokenSelector:
         value: torch.Tensor,
         max_tokens: int,
         global_indices: torch.Tensor | None = None,
+        query: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """
-        Select up to ``max_tokens`` along the sequence dimension.
+        Select up to ``max_tokens`` along the sequence dimension. With ``query`` (the
+        online prefill path) prefix tokens are scored by window-query attention.
 
         Returns (local_indices, kept_key, kept_value, kept_global_indices).
         """
@@ -101,7 +144,10 @@ class TokenSelector:
         else:
             prefix_keys = key[:, :, :window_start, :]
             window_keys = key[:, :, window_start:, :]
-            scores = self.score_prefix_tokens(prefix_keys, window_keys)
+            if query is not None and query.shape[2] > 0:
+                scores = self.score_prefix_tokens_from_queries(query, key, window_start)
+            else:
+                scores = self.score_prefix_tokens(prefix_keys, window_keys)
             num_keep = min(prefix_budget, window_start)
             num_keep = max(self.min_keep, num_keep)
             _, top_local = scores[0].topk(num_keep, dim=0)

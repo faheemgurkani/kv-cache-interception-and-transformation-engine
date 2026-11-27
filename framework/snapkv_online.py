@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 
 from compressors.snapkv import SnapKVCompressor
-from framework.attention_patches import align_attention_mask
+from framework.attention_patches import align_attention_mask, window_truncated_layer
 from framework.model_adapter import (
     attention_call_kwargs,
     load_attention_ops,
@@ -87,7 +87,11 @@ def enable_snapkv_online(model, compressor: SnapKVCompressor) -> None:
                 # what stays in the cache for decode. Evicting before attention (the old
                 # behaviour) made every prefill query see the kept set with a mis-sliced
                 # mask, leaking future tokens into earlier logits (audit B2).
-                should_evict = q_len == kv_len and kv_len >= compressor.max_capacity_prompt
+                should_evict = (
+                    q_len == kv_len
+                    and kv_len >= compressor.max_capacity_prompt
+                    and not window_truncated_layer(model, past_key_values, layer_index, kv_len)
+                )
                 attention_mask = _align_attention_mask(
                     attention_mask, q_len=q_len, k_len=kv_len
                 )

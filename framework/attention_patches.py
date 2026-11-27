@@ -74,3 +74,34 @@ def ensure_vanilla_attention(model) -> None:
         for layer, fwd in zip(layers, stored):
             layer.self_attn.forward = fwd
     _clear_online_flags(model)
+
+
+def is_sliding_layer(model, past_key_values, layer_index: int) -> bool:
+    """True when this layer keeps only a local window (Gemma3 ``sliding_attention``)."""
+    layers = getattr(past_key_values, "layers", None)
+    if layers is not None and layer_index < len(layers):
+        flag = getattr(layers[layer_index], "is_sliding", None)
+        if flag is not None:
+            return bool(flag)
+    layer_types = getattr(getattr(model, "config", None), "layer_types", None)
+    if layer_types and layer_index < len(layer_types):
+        return layer_types[layer_index] == "sliding_attention"
+    return False
+
+
+def window_truncated_layer(model, past_key_values, layer_index: int, kv_len: int) -> bool:
+    """True when a sliding-window layer stores fewer tokens than attention just saw.
+
+    Once the prompt exceeds the window, ``update()`` returns the full K/V for this step's
+    attention but keeps only the most recent window in the cache, and the layer's mask
+    assumes exactly that. Writing an eviction method's selection over the whole prompt
+    back into it would hand distant tokens to a local-attention layer as if they were
+    recent (audit B10). Eviction methods must leave such layers as they are. While the
+    prompt still fits the window, the cache holds every token and eviction is safe.
+    """
+    if not is_sliding_layer(model, past_key_values, layer_index):
+        return False
+    layers = getattr(past_key_values, "layers", None)
+    if layers is None or layer_index >= len(layers) or getattr(layers[layer_index], "keys", None) is None:
+        return True
+    return int(layers[layer_index].keys.shape[-2]) < int(kv_len)

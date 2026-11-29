@@ -161,10 +161,13 @@ def h2_verdicts(rows: list[SavingsRow], frozen: dict = H2_FROZEN) -> dict[str, d
                 ),
             }
         complete = all(set(frozen["contexts"]) <= set(c["contexts"]) for c in checks.values()) and checks
+        def ok(value, limit) -> bool:  # 0.0 is a pass (exact prediction), None is a fail
+            return value is not None and value <= limit
+
         passed = all(
-            (c["ratio_over_nominal_at_512"] or 99) <= frozen["max_ratio_over_nominal_at_512"]
+            ok(c["ratio_over_nominal_at_512"], frozen["max_ratio_over_nominal_at_512"])
             and c["rises_with_context"]
-            and (c["max_abs_prediction_deviation"] or 99) <= frozen["max_prediction_deviation"]
+            and ok(c["max_abs_prediction_deviation"], frozen["max_prediction_deviation"])
             for c in checks.values()
         ) if checks else False
         out[arch] = {

@@ -70,3 +70,18 @@ def test_break_even_defined_only_at_matched_quality():
     assert rows["palu_cal_cr25"].defined and rows["palu_cal_cr25"].break_even_tokens == pytest.approx(10_000.0)
     assert not rows["palu_bad"].defined and "quality" in rows["palu_bad"].reason
     assert h5_verdict(list(rows.values()))["verdict"] == "supported"
+
+
+
+def test_h2_exact_prediction_counts_as_a_pass():
+    from eval.cost.realized_savings import h2_verdicts
+
+    mem = lambda total: {"compression_ratio": total, "recurrent_state_bytes": 100, "attention_kv_bytes": 100}  # noqa: E731
+    ident = lambda ctx: _payload("identity_baseline", "identity", 1.0, [1.0], ctx=ctx, memory={"compression_ratio": 1.0, "recurrent_state_bytes": 100, "attention_kv_bytes": 100 * ctx // 512})  # noqa: E731
+    exact512, exact2048 = 200 / 125, 500 / 200  # R_hat at 4x nominal for S=100, KL=100 / 400
+    rows = build_savings_rows([
+        ident(512), ident(2048),
+        _payload("snapkv_x4", "snapkv", 4.0, [1.0], ctx=512, memory=mem(exact512)),
+        _payload("snapkv_x4", "snapkv", 4.0, [1.0], ctx=2048, memory=mem(exact2048)),
+    ])
+    assert h2_verdicts(rows)["gqa_qwen3"]["verdict"] == "supported"

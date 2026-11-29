@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import torch
 
 from compressors.base import KVCompressor
-from framework.kv_cache import compressed_size_bytes, get_cache_size_bytes, iter_layer_kv
+from framework.kv_cache import compressed_size_bytes, get_cache_size_bytes, iter_attention_kv, iter_layer_kv
 from framework.model import ModelLayer
 from framework.model_capabilities import resolve_model_capabilities
 from framework.state_compression import compress_state, compressed_attention_layers
@@ -107,6 +107,16 @@ def evaluate_memory_from_cache(
     compressed_states = compress_state(past_key_values, compressor, capabilities=caps)
     compressed_layers = compressed_attention_layers(compressed_states)
     payload_bytes = compressed_size_bytes(compressed_layers, compressor)
+    if getattr(compressor, "name", None) == "palu":
+        # Count what the online path stores: every token at the full latent width
+        # (PaluTokenSlice). The whole-layer SVD behind compress() caps its rank at the
+        # sequence length, which overstated short-context ratios (OLMo2 at ctx 128: 16x at
+        # a nominal 4x; 2026-11-29). Same as the pilot's figures wherever ctx >= latent width.
+        payload_bytes = sum(
+            compressor.compress_kv(key, layer=layer_idx, mode="key").nbytes
+            + compressor.compress_kv(value, layer=layer_idx, mode="value").nbytes
+            for layer_idx, key, value in iter_attention_kv(past_key_values)
+        )
     shared_metadata_bytes = compressor.shared_storage_bytes()
     # Palu A/B factors are static model-side G-LRD weights, not cache-resident.
     # Counting them in compressed_bytes makes short-context ratios < 1.

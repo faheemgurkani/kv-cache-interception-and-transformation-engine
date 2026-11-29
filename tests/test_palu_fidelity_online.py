@@ -34,3 +34,18 @@ def test_fidelity_reconstruction_equals_what_the_engine_stores():
     torch.testing.assert_close(recon[0][0], k0, rtol=1e-4, atol=1e-4)
     ref_k0 = next(iter_attention_kv(ref.past_key_values))[1]
     assert (recon[0][0] - ref_k0).abs().max() > 1e-3  # and it is lossy: not the cached K
+
+
+def test_memory_counts_the_online_latent_width_at_short_context():
+    """Short contexts used to cap the post-hoc SVD rank at seq_len (OLMo2 ctx 128: 16x at 4x nominal)."""
+    from compressors.registry import get_compressor
+    from eval.fidelity.memory import evaluate_memory_from_cache
+    from framework.model import ModelLayer
+
+    layer = ModelLayer(model_path=MODEL, device=torch.device("cpu"), torch_dtype=torch.float32)
+    comp = get_compressor("palu", compression_rate=0.25, group_size=1, calibration="none")
+    comp.bind_model(layer.model)
+    ids = layer.tokenize("A short context, far below the latent width of Qwen3-0.6B (8 x 32 = 256).")
+    out = layer.model(ids, use_cache=True)
+    mem = evaluate_memory_from_cache(layer, ids, comp, out.past_key_values)
+    assert mem.compression_ratio == pytest.approx(4.0, rel=1e-3)

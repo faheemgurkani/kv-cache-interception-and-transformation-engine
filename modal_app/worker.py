@@ -1,4 +1,4 @@
-"""Modal GPU workers — one A10G container per evaluation job."""
+"""Modal GPU workers — one GPU container (configured type, see configs/modal_*.yaml) per evaluation job."""
 
 from __future__ import annotations
 
@@ -12,7 +12,16 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from modal_app.image import MODEL_MOUNT, RESULTS_MOUNT, cuda_image, model_volume, results_volume
 from modal_app.job_spec import EvalJobSpec, resolve_kpi_plan
-from modal_app.settings import gpu_spec, load_modal_config, reference_gpu_label, secret_name, timeout_seconds
+from modal_app.settings import (
+    SOURCE_FILE,
+    check_device_matches_reference,
+    check_model_source,
+    gpu_spec,
+    load_modal_config,
+    reference_gpu_label,
+    secret_name,
+    timeout_seconds,
+)
 
 app = modal.App("kv-cache-engine-eval", image=cuda_image)
 
@@ -34,15 +43,19 @@ def _ensure_model_weights() -> Path:
 
     model_volume.reload()
     model_path = _model_dir()
+    cfg = load_model_config()
+    model_name = cfg.get("model_name", "allenai/OLMo-2-0425-1B")
+    revision = cfg.get("revision")  # pinned HF commit; None = branch head (unpinned)
     marker = model_path / "config.json"
+    source_file = model_path / SOURCE_FILE
     if marker.exists():
+        check_model_source(source_file, model_name, revision)
         return model_path
 
     model_path.mkdir(parents=True, exist_ok=True)
-    cfg = load_model_config()
-    model_name = cfg.get("model_name", "allenai/OLMo-2-0425-1B")
-    AutoTokenizer.from_pretrained(model_name).save_pretrained(model_path)
-    AutoModelForCausalLM.from_pretrained(model_name, torch_dtype="auto").save_pretrained(model_path)
+    AutoTokenizer.from_pretrained(model_name, revision=revision).save_pretrained(model_path)
+    AutoModelForCausalLM.from_pretrained(model_name, revision=revision, torch_dtype="auto").save_pretrained(model_path)
+    source_file.write_text(json.dumps({"model_name": model_name, "revision": revision}, indent=2))
     model_volume.commit()
     return model_path
 
@@ -86,6 +99,9 @@ def eval_worker(job: dict) -> dict:
         from framework.model import ModelLayer
 
         model_path = _ensure_model_weights()
+        modal_cfg = load_modal_config()
+        if torch.cuda.is_available():
+            check_device_matches_reference(torch.cuda.get_device_name(0), modal_cfg)
 
         compressor = get_compressor(
             spec.compressor,
@@ -99,7 +115,6 @@ def eval_worker(job: dict) -> dict:
             eval_config=load_eval_config(),
             model_config=load_model_config(),
         )
-        modal_cfg = load_modal_config()
         hw_cfg = modal_cfg.get("hardware") or {}
         collect_hw = hardware_metrics_enabled()
         # Which opt-in passes run is decided (and recorded) by resolve_kpi_plan; gating is
@@ -132,6 +147,7 @@ def eval_worker(job: dict) -> dict:
         payload["kpi_effective"] = kpi_effective
         payload["model_name"] = load_model_config().get("model_name")
         payload["model_path"] = str(model_path)
+        payload["model_revision"] = load_model_config().get("revision")
         payload["modal_gpu"] = gpu_spec(modal_cfg)
         payload["reference_gpu"] = reference_gpu_label(modal_cfg)
         if payload.get("hardware") is None:

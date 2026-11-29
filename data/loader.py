@@ -25,6 +25,7 @@ def load_wikitext2(
         wikitext_cfg["config"],
         split=split or wikitext_cfg["split"],
         cache_dir=str(cache),
+        revision=wikitext_cfg.get("revision"),
     )
 
 

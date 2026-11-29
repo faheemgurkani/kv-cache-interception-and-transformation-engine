@@ -6,6 +6,7 @@ wikitext:
   name: Salesforce/wikitext
   config: wikitext-2-raw-v1
   split: test
+  revision: b08601e04326c79dfdd32d625aee71d232d685c3  # pinned HF dataset commit (pilot, verified 2026-11-29)
 
 c4:
   name: c4

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -70,6 +71,37 @@ def hardware_config(config: dict | None = None) -> dict:
 
 def reference_gpu_label(config: dict | None = None) -> str:
     return hardware_config(config).get("reference_gpu", "NVIDIA A10G")
+
+
+SOURCE_FILE = ".kv_model_source.json"
+
+
+def check_model_source(source_file: Path, model_name: str, revision: str | None) -> None:
+    """Refuse a model volume whose weights came from another checkpoint or HF revision.
+
+    Volumes written before revision pinning carry no source file; they are rejected when a
+    revision is configured, so stale weights are never used silently.
+    """
+    if revision is None:
+        return
+    if not source_file.exists():
+        raise RuntimeError(
+            f"Model volume has no {source_file.name}; cannot confirm {model_name}@{revision}. "
+            "Recreate the volume with ensure_model."
+        )
+    recorded = json.loads(source_file.read_text())
+    if recorded.get("model_name") != model_name or recorded.get("revision") != revision:
+        raise RuntimeError(f"Model volume holds {recorded}, config wants {model_name}@{revision}")
+
+
+def check_device_matches_reference(device_name: str, config: dict | None = None) -> None:
+    """With ``hardware.require_reference_gpu``, fail unless the job landed on the reference GPU."""
+    hw = hardware_config(config)
+    if not hw.get("require_reference_gpu"):
+        return
+    expected = reference_gpu_label(config)
+    if device_name != expected:
+        raise RuntimeError(f"Job landed on {device_name!r}, reference GPU is {expected!r}")
 
 
 def collect_hardware_metrics(config: dict | None = None) -> bool:

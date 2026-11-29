@@ -1,4 +1,5 @@
 model_name: google/gemma-3-270m
+revision: 9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1  # pinned HF commit; the C2 pilot ran on this (verified 2026-11-29)
 local_path: models/gemma3_270m
 
 context_lengths:

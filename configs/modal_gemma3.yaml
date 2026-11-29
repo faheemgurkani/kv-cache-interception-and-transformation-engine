@@ -3,14 +3,17 @@
 # Does not replace configs/modal.yaml (legacy Qwen3-1.7B volume).
 # Activate with: KV_MODAL_CONFIG=configs/modal_gemma3.yaml KV_MODEL_CONFIG=configs/model_gemma3_270m.yaml
 
-gpu: a10g
+# One exact GPU model (2026-11-29): Modal serves `a10g`/`A10` as either A10 or A10G, which
+# shifted fp16 baselines by up to 0.007 nats in the first pilot. L40S is a single SKU.
+gpu: l40s
 gpu_fallbacks:
-  - a10g
+  - l40s
 
 timeout_hours: 2
 
 hardware:
-  reference_gpu: NVIDIA A10G
+  reference_gpu: NVIDIA L40S
+  require_reference_gpu: true  # worker fails the job on any other device
   single_gpu_policy: true
   multi_gpu_matrix: false
   collect_peak_memory: true

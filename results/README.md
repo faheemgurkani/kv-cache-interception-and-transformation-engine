@@ -10,6 +10,7 @@ Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_
 | Path | Contents | Status |
 |---|---|---|
 | `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); see its README |
+| `grid_smoke_2026-11-29/` | Setup smoke for the clean grid: OLMo2, Qwen3.5, TinyDeepSeek (expanded + native), ctx 128, clean commit `4aff379`, A10 | Setup check only, not a study result |
 | `audit_verify_b3_20261126T222732Z.*` | R2: Modal verification of audit fixes B3/B8 (Gemma3, ctx 128, clean commit `3523079`) | Verification only, not a study result |
 
 Analyse the pilot with the command in `c2_pilot/README.md` (pass the three model folders).

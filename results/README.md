@@ -10,7 +10,7 @@ Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_
 | Path | Contents | Status |
 |---|---|---|
 | `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); see its README |
-| `c2_grid/` | Clean grid R13 (ctx 2048, amendment (c)): wave 1 = seed 0, 65 jobs, commit `f78ffaa`, A10 | **In progress** (1 of 8 seeds); not analysable for H1 yet |
+| `c2_grid/` | Clean grid R13 (ctx 2048, amendment (c)): seeds 0–1, commit `f78ffaa`, A10 | **In progress** (seeds 0–1 of 0–7, 130 jobs); not analysable for H1 yet |
 | `h2_memory/` | H2 memory-only jobs, Falcon-H1 + Qwen3.5, 512 + 2048, commit `f78ffaa` | Complete (20/20) |
 | `grid_smoke_2026-11-29/` | Setup smoke for the clean grid: OLMo2, Qwen3.5, TinyDeepSeek (expanded + native), ctx 128, clean commit `4aff379`, A10 | Setup check only, not a study result |
 | `audit_verify_b3_20261126T222732Z.*` | R2: Modal verification of audit fixes B3/B8 (Gemma3, ctx 128, clean commit `3523079`) | Verification only, not a study result |

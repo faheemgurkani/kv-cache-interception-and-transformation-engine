@@ -83,3 +83,27 @@ def build_long_context_ids(
         repeats = (target_length // token_ids.size(1)) + 1
         token_ids = token_ids.repeat(1, repeats)
     return token_ids[:, :target_length]
+
+
+def build_calibration_ids(
+    tokenizer: PreTrainedTokenizerBase,
+    n_samples: int,
+    seq_len: int,
+    seed: int = 1234,
+    split: str = "train",
+    separator: str = "\n\n",
+) -> torch.LongTensor:
+    """``n_samples`` x ``seq_len`` token windows from WikiText-2 for offline calibration.
+
+    Reads the **train** split, so calibration never sees the test-split contexts that
+    BEHAVIOR scores. Windows start at seeded random offsets into the tokenized split.
+    """
+    texts = iter_nonempty_texts(load_wikitext2(split=split))
+    if not texts:
+        raise ValueError(f"WikiText-2 {split} split contains no text")
+    ids = tokenizer(separator.join(texts), return_tensors="pt", add_special_tokens=False).input_ids[0]
+    if ids.numel() <= seq_len:
+        raise ValueError(f"WikiText-2 {split} has {ids.numel()} tokens, need > {seq_len}")
+    gen = torch.Generator().manual_seed(int(seed))
+    starts = torch.randint(0, ids.numel() - seq_len, (int(n_samples),), generator=gen)
+    return torch.stack([ids[s : s + seq_len] for s in starts.tolist()])

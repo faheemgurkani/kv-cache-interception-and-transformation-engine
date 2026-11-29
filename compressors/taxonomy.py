@@ -87,10 +87,11 @@ METHOD_TAXONOMY: dict[str, MethodTaxonomy] = {
         secondary=(CompressionCategory.MODIFIED_ATTENTION,),
         description=(
             "G-LRD low-rank latent KV cache; dynamic K reconstruction under RoPE. "
-            "This implementation decomposes k_proj/v_proj weights by SVD (data-free)."
+            "Default: k_proj/v_proj factorized by whitened SVD from WikiText-2 train-split "
+            "calibration (as published); calibration='none' gives the data-free variant."
         ),
         modifies_attention=True,
-        calibration_free=True,
+        calibration_free=False,
         compression_unit="head",
     ),
     "kivi": MethodTaxonomy(

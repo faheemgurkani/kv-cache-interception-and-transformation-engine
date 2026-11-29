@@ -12,6 +12,7 @@ class TurboQuantCompressor(KVCompressor):
     """TurboQuant plug-in for the KV compression layer."""
 
     name = "turboquant"
+    pure_decompress = True  # decompress_kv depends only on the stored payload (engine memo)
 
     def __init__(
         self,

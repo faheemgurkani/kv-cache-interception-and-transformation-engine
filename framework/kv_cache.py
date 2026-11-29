@@ -79,17 +79,42 @@ def payload_list_bytes(payloads: list[object], compressor: KVCompressor) -> int:
     return sum(compressor._payload_bytes(item) for item in payloads)
 
 
+def _memo_decompress(item: object, mode: str, compressor: KVCompressor, memo: dict) -> torch.Tensor:
+    """Decompress one stored payload once; later steps reuse the identical tensor.
+
+    Keyed by object identity; the entry keeps the payload alive so the id cannot be reused.
+    """
+    key = (id(item), mode)
+    hit = memo.get(key)
+    if hit is not None and hit[0] is item:
+        return hit[1]
+    out = compressor.decompress_kv(item, mode=mode)
+    memo[key] = (item, out)
+    return out
+
+
 def decompress_compressed_layer(
     compressed: CompressedKV,
     compressor: KVCompressor,
+    memo: dict | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Decompress one layer; supports batch (single payload) or incremental (payload lists)."""
+    """Decompress one layer; supports batch (single payload) or incremental (payload lists).
+
+    ``memo`` (engine-owned, only for compressors with ``pure_decompress``) caches each
+    per-token payload's decompressed tensor. Stored payloads are never recomputed, so the
+    result is bit-identical; without it every decode step re-dequantized the whole cache
+    (TurboQuant on Qwen3-0.6B at 2K: about 23 s per generated token).
+    """
     if is_incremental_compressed(compressed):
         decompress_incremental = getattr(compressor, "decompress_incremental_layer", None)
         if decompress_incremental is not None:
             return decompress_incremental(compressed)
-        key_parts = [compressor.decompress_kv(item, mode="key") for item in compressed.keys]  # type: ignore[union-attr]
-        value_parts = [compressor.decompress_kv(item, mode="value") for item in compressed.values]  # type: ignore[union-attr]
+        if memo is not None:
+            key_parts = [_memo_decompress(item, "key", compressor, memo) for item in compressed.keys]  # type: ignore[union-attr]
+            value_parts = [_memo_decompress(item, "value", compressor, memo) for item in compressed.values]  # type: ignore[union-attr]
+        else:
+            key_parts = [compressor.decompress_kv(item, mode="key") for item in compressed.keys]  # type: ignore[union-attr]
+            value_parts = [compressor.decompress_kv(item, mode="value") for item in compressed.values]  # type: ignore[union-attr]
         return torch.cat(key_parts, dim=2), torch.cat(value_parts, dim=2)
     return compressor.decompress(compressed)
 
@@ -259,6 +284,7 @@ def decompress_to_legacy_cache(
     device: torch.device | None = None,
     template_cache=None,
     logical_seq_len: int | None = None,
+    memo: dict | None = None,
 ):
     """Rebuild past_key_values from compressed layers for the next forward pass.
 
@@ -271,7 +297,7 @@ def decompress_to_legacy_cache(
 
     layer_pairs = []
     for item in compressed_layers:
-        key, value = decompress_compressed_layer(item, compressor)
+        key, value = decompress_compressed_layer(item, compressor, memo=memo)
         if device is not None:
             key = key.to(device)
             value = value.to(device)

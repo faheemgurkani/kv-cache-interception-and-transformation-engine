@@ -143,7 +143,7 @@ def run_dummy_compressor_math() -> list[dict[str, Any]]:
     )
 
     gemma_like = _fake_gemma_mqa_model()
-    palu_g = get_compressor("palu", compression_rate=0.5, group_size=1)
+    palu_g = get_compressor("palu", compression_rate=0.5, group_size=1, calibration="none")
     palu_g.bind_model(gemma_like)
     factors = palu_g.layer_factors(0)
     reports.append(
@@ -209,6 +209,14 @@ def build_dummy_payload(compressor_name: str, *, label: str, context_length: int
     """Synthesize a complete EvaluationResult.to_dict() so collection/merge can be tested offline."""
     compressor = get_compressor(compressor_name)
     if compressor_name == "palu":
+        import torch
+
+        # Synthetic calibration (identity input covariance: whitening is a no-op), so the
+        # dummy payload carries a calibrated Palu's cost block without a real model.
+        tokens = 1024
+        compressor._input_cov = {0: torch.eye(640, dtype=torch.float64) * tokens}
+        compressor._calibration_tokens = tokens
+        compressor._calibration_time_ms = 0.0
         compressor.bind_model(_fake_gemma_mqa_model())
     taxonomy = get_method_taxonomy(compressor_name)
     assert taxonomy is not None

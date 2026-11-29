@@ -64,6 +64,9 @@ class KVCacheEngine:
         self._last_full_cache = None
         self._decode_prefix: list[tuple[torch.Tensor, torch.Tensor]] | None = None
         self._decode_prefix_len: int = 0
+        # Per-payload decompression cache, only where decompression is a pure function of
+        # the stored payload (identity, TurboQuant, Palu). Bit-identical results.
+        self._decompress_memo: dict | None = {} if getattr(compressor, "pure_decompress", False) else None
         from framework.attention_patches import ensure_vanilla_attention
 
         try:
@@ -163,8 +166,20 @@ class KVCacheEngine:
         self._invalidate_decode_prefix()
         return
 
+    def _prune_decompress_memo(self, cache: CompressedCache) -> None:
+        """Drop cached tensors for payloads no longer in ``cache`` (e.g. sliding-window evictions)."""
+        if self._decompress_memo is None:
+            return
+        live: set[int] = set()
+        for layer in cache.layers:
+            for seq in (layer.keys, layer.values):
+                if isinstance(seq, list):
+                    live.update(id(item) for item in seq)
+        self._decompress_memo = {k: v for k, v in self._decompress_memo.items() if k[0] in live}
+
     def _legacy_cache_from_prefix(self, cache: CompressedCache, device: torch.device):
         self._invalidate_decode_prefix()
+        self._prune_decompress_memo(cache)
         return decompress_to_legacy_cache(
             cache.layers,
             self.compressor,
@@ -172,6 +187,7 @@ class KVCacheEngine:
             device=device,
             template_cache=self._last_full_cache,
             logical_seq_len=cache.logical_seq_len,
+            memo=self._decompress_memo,
         )
 
     @torch.no_grad()
@@ -291,15 +307,6 @@ class KVCacheEngine:
             self._last_full_cache = outputs.past_key_values
             return outputs.logits, new_cache
 
-        if getattr(self.compressor, "name", "") == "palu":
-            new_layers: list[CompressedKV] = []
-            for layer_idx, (key, value) in enumerate(iter_layer_kv(outputs.past_key_values)):
-                new_layers.append(self.compressor.compress(key, value, layer=layer_idx))
-            new_cache = CompressedCache(layers=new_layers)
-            self.compressed_cache = new_cache
-            self._last_full_cache = outputs.past_key_values
-            return outputs.logits, new_cache
-
         new_layers = self._compress_new_tokens(
             outputs.past_key_values, prev_seq, prior_layers, new_tokens=input_ids.shape[1]
         )
@@ -337,6 +344,8 @@ class KVCacheEngine:
         if hasattr(self.compressor, "reset_state"):
             self.compressor.reset_state()  # type: ignore[attr-defined]
         self._invalidate_decode_prefix()
+        if self._decompress_memo is not None:
+            self._decompress_memo = {}
 
         for _ in range(max_new_tokens):
             logits, cache = self.step(generated if cache is None else generated[:, -1:], attn, cache)

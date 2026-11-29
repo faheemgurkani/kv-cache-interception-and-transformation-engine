@@ -32,7 +32,7 @@ def test_collect_git_sha_reads_env(monkeypatch):
 
 
 def test_palu_offline_cost_includes_bind_timing():
-    compressor = PaluCompressor(compression_rate=0.5, group_size=1)
+    compressor = PaluCompressor(compression_rate=0.5, group_size=1, calibration="none")
     compressor.bind_model(_fake_gemma_mqa_model())
     meta = compressor.offline_cost_metadata()
     assert meta.calibration_time_ms is not None
@@ -40,14 +40,14 @@ def test_palu_offline_cost_includes_bind_timing():
 
 
 def test_oaken_preprocessing_not_measured_without_timing():
-    palu = PaluCompressor()
+    palu = PaluCompressor(calibration="none")
     cost = evaluate_cost(palu, context_length=128, fidelity=None, system=None)
     layers = {item.layer: item for item in cost.oaken_layers or []}
     assert layers[OakenCostLayer.OFFLINE_PREPROCESSING.value].measured is False
 
 
 def test_oaken_preprocessing_measured_after_bind():
-    palu = PaluCompressor(compression_rate=0.5, group_size=1)
+    palu = PaluCompressor(compression_rate=0.5, group_size=1, calibration="none")
     palu.bind_model(_fake_gemma_mqa_model())
     cost = evaluate_cost(palu, context_length=128, fidelity=None, system=None)
     layers = {item.layer: item for item in cost.oaken_layers or []}
@@ -56,7 +56,7 @@ def test_oaken_preprocessing_measured_after_bind():
 
 
 def test_palu_representation_degenerate_at_full_rank():
-    palu = PaluCompressor(compression_rate=0.5, group_size=1)
+    palu = PaluCompressor(compression_rate=0.5, group_size=1, calibration="none")
     palu.bind_model(_fake_gemma_mqa_model())
     key = torch.randn(1, 1, 128, 256)
     value = torch.randn(1, 1, 128, 256)

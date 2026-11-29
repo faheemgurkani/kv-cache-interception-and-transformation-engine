@@ -116,7 +116,7 @@ def test_job_stem_carries_seed_and_legacy_stem_unchanged():
 def test_c2_pilot_preset_expands_over_seeds():
     jobs = build_sweep_jobs(context_lengths=[2048], preset="c2_pilot", seeds=[0, 1, 2])
     labels = {job.label for job in jobs}
-    assert labels == {"identity_baseline", "tq_full_b4", "snapkv_c512", "rocketkv_b512", "palu_cr25"}
+    assert labels == {"identity_baseline", "tq_full_b4", "snapkv_c512", "rocketkv_b512", "palu_cal_cr25"}
     assert len(jobs) == 15
     assert {job.eval_seed for job in jobs} == {0, 1, 2}
     assert len({job.result_stem for job in jobs}) == 15

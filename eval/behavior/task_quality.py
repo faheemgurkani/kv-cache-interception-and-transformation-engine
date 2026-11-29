@@ -100,6 +100,12 @@ def evaluate_perplexity_baseline_result(
     seq_len = ids.size(1)
     prefill_len = ppl_prefill_length(seq_len, decode_tokens)
 
+    from framework.attention_patches import ensure_vanilla_attention
+
+    try:  # the baseline must never see an online method's patches (e.g. Palu low-rank K/V)
+        ensure_vanilla_attention(model_layer.model)
+    except AttributeError:
+        pass
     logits = model_layer.model(ids).logits  # [1, T, V]
     pred = logits[0, prefill_len - 1 : seq_len - 1, :].float()
     target = ids[0, prefill_len:seq_len]

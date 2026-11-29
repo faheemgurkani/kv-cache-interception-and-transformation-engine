@@ -192,7 +192,11 @@ class EvaluationRunner:
         # fit A10G after FIDELITY+BEHAVIOR; overriding True caused 20GB+ residency
         # and OOM in SYSTEM throughput for identity/TQ/QJL at ctx=512.
 
-        if hasattr(self.compressor, "bind_model"):
+        if getattr(self.compressor, "name", "") == "palu":
+            from framework.palu_online import prepare_palu
+
+            prepare_palu(self.model_layer, self.compressor)  # calibrate (once) + bind
+        elif hasattr(self.compressor, "bind_model"):
             self.compressor.bind_model(self.model_layer.model)
 
         hardware = collect_hardware_profile(self.model_layer.device)

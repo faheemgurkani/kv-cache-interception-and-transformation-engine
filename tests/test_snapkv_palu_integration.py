@@ -83,8 +83,8 @@ def test_snapkv_decompress_to_legacy_finite(model_layer: ModelLayer):
 
 @pytestmark_model
 def test_palu_engine_step_produces_finite_logits(model_layer: ModelLayer):
-    compressor = get_compressor("palu", compression_rate=0.5, group_size=4)
-    engine = KVCacheEngine(model_layer.model, compressor)
+    compressor = get_compressor("palu", compression_rate=0.5, group_size=4, calibration_samples=4, calibration_seq_len=128)
+    engine = model_layer.make_kv_engine(compressor)  # calibrates + binds (B14)
     ids = model_layer.tokenize("Palu engine integration check for KVBench.")[:, :64]
 
     cache = None
@@ -96,9 +96,11 @@ def test_palu_engine_step_produces_finite_logits(model_layer: ModelLayer):
 
 @pytestmark_model
 def test_palu_bind_model_populates_shared_storage(model_layer: ModelLayer):
-    compressor = get_compressor("palu", compression_rate=0.5, group_size=4)
+    compressor = get_compressor("palu", compression_rate=0.5, group_size=4, calibration_samples=4, calibration_seq_len=128)
     assert compressor.shared_storage_bytes() == 0
-    compressor.bind_model(model_layer.model)
+    from framework.palu_online import prepare_palu
+
+    prepare_palu(model_layer, compressor)
     assert compressor.shared_storage_bytes() > 0
     assert compressor.uses_weight_factors
 
@@ -130,7 +132,7 @@ def test_snapkv_eval_runner_smoke(model_layer: ModelLayer):
 
 @pytestmark_model
 def test_palu_eval_runner_smoke(model_layer: ModelLayer):
-    compressor = get_compressor("palu", compression_rate=0.5, group_size=4)
+    compressor = get_compressor("palu", compression_rate=0.5, group_size=4, calibration_samples=4, calibration_seq_len=128)
     runner = EvaluationRunner(model_layer=model_layer, compressor=compressor)
     result = runner.run(
         context_length=128,
@@ -148,4 +150,5 @@ def test_palu_eval_runner_smoke(model_layer: ModelLayer):
     assert result.taxonomy["primary"] == "projection"
     assert result.fidelity.representation.key_rmse >= 0.0
     assert math.isfinite(result.behavior.perplexity)
-    assert result.cost.offline.calibration_required is False  # Palu is weight-only SVD
+    assert result.cost.offline.calibration_required is True  # whitened SVD from train-split calibration (B14)
+    assert "train" in result.cost.offline.calibration_dataset

@@ -3,16 +3,18 @@
 # Activate with: KV_MODAL_CONFIG=configs/modal_qwen3_0.6b.yaml KV_MODEL_CONFIG=configs/model_qwen3_0.6b.yaml
 # Weights are downloaded into the model volume on first use (modal_app/worker.py::ensure_model).
 
-# One exact GPU model (2026-11-29): Modal serves `a10g`/`A10` as either A10 or A10G, which
-# shifted fp16 baselines by up to 0.007 nats in the first pilot. L40S is a single SKU.
-gpu: l40s
+# One exact GPU model (2026-11-29). Modal serves `a10g` as either an NVIDIA A10 or an A10G,
+# which shifted fp16 baselines by up to 0.007 nats in the first pilot. The pilot reuses its
+# A10 cells, so every new job must land on an A10: the worker checks the device before any
+# work and Modal retries a mismatch in a fresh container (see modal_app/worker.py).
+gpu: a10g
 gpu_fallbacks:
-  - l40s
+  - a10g
 
 timeout_hours: 6  # Palu took 173 min and TurboQuant 160 min at 2K (pilot s0, 2026-11-27)
 
 hardware:
-  reference_gpu: NVIDIA L40S
+  reference_gpu: NVIDIA A10
   require_reference_gpu: true  # worker fails the job on any other device
   single_gpu_policy: true
   multi_gpu_matrix: false

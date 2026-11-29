@@ -105,4 +105,8 @@ class ModelLayer:
     def make_kv_engine(self, compressor):
         from framework.kv_engine import KVCacheEngine
 
+        if getattr(compressor, "name", "") == "palu":
+            from framework.palu_online import prepare_palu
+
+            prepare_palu(self, compressor)  # calibrate (once) + bind before the engine
         return KVCacheEngine(self.model, compressor)

@@ -258,7 +258,13 @@ Default hyperparameters: `max_capacity_prompt=1024`, `window_size=16`, `kernel_s
 
 **Reference:** `quantizers/palu.py` → `compressors/palu.py` · Online: `framework/palu_online.py` · Taxonomy: **C (projection) + E (RoPE reconstruct path)**
 
-G-LRD group-head truncated SVD on k/v projection weights (`group_size=4`, `compression_rate=0.5` default). FIDELITY uses post-hoc low-rank compression of cached K/V; online binds weight factors at engine init. Fisher rank search documented as offline calibration cost (Wikitext-2, 2048×1024 tokens).
+G-LRD group-head low-rank factorization of the `k_proj` / `v_proj` weights (`group_size=4`, `compression_rate=0.5` defaults; the C2 pilot uses group size 1, rate 0.25).
+
+- **Calibration (default, audit B14):** each layer's attention-input covariance `XᵀX` is accumulated over `calibration_samples × calibration_seq_len` (default 256 × 1024) tokens from the WikiText-2 **train** split, at seeded offsets (`calibration_seed`, fixed across eval seeds), disjoint from the test split BEHAVIOR scores. Each head group is factorized by a whitened SVD, `W S = U Σ Vᵀ` with `S Sᵀ = XᵀX / n` (Cholesky, damped), `A = U_r Σ_r^{1/2}`, `B = Σ_r^{1/2} V_rᵀ S⁻¹`, which minimizes `‖(W − AB) Xᵀ‖` on the calibration inputs (Palu's use of SVD-LLM whitening). `calibration="none"` gives the data-free weight SVD, far lossier (Qwen3-0.6B at rate 0.25 on CPU: 13.3 nats vs 2.5 calibrated).
+- **Online (BEHAVIOR / SYSTEM):** `framework/palu_online.py` runs the factorized projections (`h = x Bᵀ`, `K = h Aᵀ`, then the model's own k-norm and RoPE). Each token's K/V is stored once, never recompressed, and counted at the latent width. Reconstruction cost over the cache is not separately timed, so SYSTEM understates Palu's overhead.
+- **FIDELITY:** still a post-hoc truncated SVD of the cached K/V, i.e. not the online method; to be aligned before H4.
+- **Not implemented:** Fisher-information rank search and low-rank-aware quantization.
+- **Offline cost:** `cost.offline` reports the calibration dataset, token count and measured time (calibration forward passes plus factorization).
 
 ---
 

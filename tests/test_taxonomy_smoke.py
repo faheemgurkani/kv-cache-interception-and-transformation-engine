@@ -64,7 +64,7 @@ def test_snapkv_aligns_decode_attention_mask_to_evicted_kv_len():
 
 
 def test_palu_bind_uses_config_kv_heads_for_gemma_mqa():
-    compressor = PaluCompressor(compression_rate=0.5, group_size=1)
+    compressor = PaluCompressor(compression_rate=0.5, group_size=1, calibration="none")
     compressor.bind_model(_fake_gemma_mqa_model())
     factors = compressor.layer_factors(0)
     assert factors is not None
@@ -114,8 +114,10 @@ def test_palu_representation_roundtrip_is_not_identity():
     from eval.fidelity.representation import _layer_roundtrip
 
     compressor = PaluCompressor(compression_rate=0.25, group_size=2)
-    key = torch.randn(1, 4, 16, 32)
-    value = torch.randn(1, 4, 16, 32)
+    # 64 tokens: the joint rank (4 x 32 x 0.25 = 32) stays below the sequence length. At 16
+    # tokens the rank was capped at 16 = seq, an exact round trip (failing since B9).
+    key = torch.randn(1, 4, 64, 32)
+    value = torch.randn(1, 4, 64, 32)
     k_hat, v_hat, key_ref, value_ref = _layer_roundtrip(key, value, compressor, 0)
     assert k_hat.shape == key.shape
     rmse = (k_hat.float() - key_ref.float()).pow(2).mean().sqrt().item()

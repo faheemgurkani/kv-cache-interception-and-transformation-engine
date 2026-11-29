@@ -278,7 +278,7 @@ def _assert_eval_branches_complete(result, compressor_name: str) -> None:
         ("qjl", {}),
         ("rocketkv", {"token_budget": 256}),
         ("snapkv", {"max_capacity_prompt": 64, "window_size": 8}),
-        ("palu", {"compression_rate": 0.5, "group_size": 4}),
+        ("palu", {"compression_rate": 0.5, "group_size": 4, "calibration_samples": 8, "calibration_seq_len": 256}),
     ],
 )
 @pytest.mark.skipif(not QWEN3_06B_PATH.exists(), reason="Qwen3-0.6B not downloaded")

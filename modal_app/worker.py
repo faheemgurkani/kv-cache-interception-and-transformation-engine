@@ -71,11 +71,22 @@ def ensure_model() -> str:
     return str(path)
 
 
+class WrongGPUError(RuntimeError):
+    """The container's GPU is not the reference model; Modal retries in a fresh container."""
+
+
+# A job that lands on the wrong GPU model fails before any work (seconds of GPU time) and is
+# retried. single_use_containers gives every attempt a new container, re-rolling the device.
+GPU_RETRIES = modal.Retries(max_retries=10, backoff_coefficient=1.0, initial_delay=1.0)
+
+
 @app.function(
     gpu=gpu_spec(),
     timeout=timeout_seconds(),
     volumes=_VOLUMES,
     secrets=[_HF_SECRET],
+    retries=GPU_RETRIES,
+    single_use_containers=True,
 )
 def eval_worker(job: dict) -> dict:
     """Run one (compressor × context_length) evaluation on CUDA."""
@@ -84,6 +95,14 @@ def eval_worker(job: dict) -> dict:
     import torch
 
     spec = EvalJobSpec.from_dict(job)
+    if torch.cuda.is_available():
+        device_name = torch.cuda.get_device_name(0)
+        try:
+            check_device_matches_reference(device_name, load_modal_config())
+        except RuntimeError as exc:
+            print(f"[gpu] {spec.result_stem}: {exc}; retrying in a new container")
+            raise WrongGPUError(str(exc)) from exc
+        print(f"[gpu] {spec.result_stem}: running on {device_name}")
     started_at = datetime.now(UTC).isoformat()
     runner = None
     model_layer = None
@@ -100,8 +119,6 @@ def eval_worker(job: dict) -> dict:
 
         model_path = _ensure_model_weights()
         modal_cfg = load_modal_config()
-        if torch.cuda.is_available():
-            check_device_matches_reference(torch.cuda.get_device_name(0), modal_cfg)
 
         compressor = get_compressor(
             spec.compressor,

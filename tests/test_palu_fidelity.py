@@ -25,7 +25,7 @@ def test_palu_attention_fidelity_is_not_a_pass_through():
 
     layer = ModelLayer(model_path=GEMMA3, device=torch.device("cpu"), torch_dtype=torch.float32)
     ids = layer.tokenize(_TEXT)[:, :160]
-    comp = get_compressor("palu", compression_rate=0.25, group_size=1)
+    comp = get_compressor("palu", compression_rate=0.25, group_size=1, calibration="none")
     comp.bind_model(layer.model)
     fid = evaluate_fidelity(layer, ids, comp)
 
@@ -43,6 +43,6 @@ def test_palu_attention_fidelity_is_not_a_pass_through():
 def test_palu_reports_no_calibration_data():
     from compressors.palu import PaluCompressor
 
-    meta = PaluCompressor().offline_cost_metadata()
+    meta = PaluCompressor(calibration="none").offline_cost_metadata()
     assert meta.calibration_required is False
     assert meta.calibration_dataset is None and meta.calibration_tokens is None

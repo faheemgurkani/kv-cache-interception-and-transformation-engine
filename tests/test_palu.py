@@ -29,7 +29,7 @@ def test_palu_taxonomy_matches_documentation():
     assert tax.primary == CompressionCategory.PROJECTION
     assert CompressionCategory.MODIFIED_ATTENTION in tax.secondary
     assert tax.modifies_attention is True
-    assert tax.calibration_free is True  # weight-only SVD, no calibration data (audit B5)
+    assert tax.calibration_free is False  # whitened SVD from WikiText-2 train calibration (B14)
 
 
 def test_palu_theoretical_compression_ratio():
@@ -37,13 +37,26 @@ def test_palu_theoretical_compression_ratio():
     assert compressor.theoretical_compression_ratio() == pytest.approx(2.0)
 
 
-def test_palu_offline_cost_is_data_free():
-    """Audit B5: bind_model is a weight-only SVD; no dataset or tokens may be claimed."""
-    compressor = PaluCompressor(calibration_samples=2048, calibration_seq_len=1024)
+def test_palu_offline_cost_is_data_free_without_calibration():
+    """Audit B5: the data-free variant is a weight-only SVD; no dataset or tokens may be claimed."""
+    compressor = PaluCompressor(calibration="none", calibration_samples=2048, calibration_seq_len=1024)
     meta = compressor.offline_cost_metadata()
     assert meta.calibration_required is False
     assert meta.calibration_dataset is None
     assert meta.calibration_tokens is None
+
+
+def test_palu_calibrated_cost_reports_train_split_tokens():
+    """B14: calibrated Palu (default) consumes WikiText-2 train tokens and says so."""
+    meta = PaluCompressor(calibration_samples=8, calibration_seq_len=64).offline_cost_metadata()
+    assert meta.calibration_required is True
+    assert "train" in meta.calibration_dataset
+    assert meta.calibration_tokens == 8 * 64
+
+
+def test_palu_bind_model_refuses_to_skip_calibration():
+    with pytest.raises(RuntimeError, match="needs calibration"):
+        PaluCompressor().bind_model(torch.nn.Module())
 
 
 # --- Truncated SVD mathematics (Eq. 4) ----------------------------------------
@@ -203,7 +216,7 @@ def test_palu_memory_payload_uses_low_rank_latent():
 
 
 def test_palu_cost_block_reports_no_calibration():
-    compressor = PaluCompressor(compression_rate=0.5)
+    compressor = PaluCompressor(compression_rate=0.5, calibration="none")
     cost = evaluate_cost(compressor, context_length=128, fidelity=None, system=None)
     assert cost.offline.calibration_required is False
     assert cost.compression.theoretical_compression_ratio == pytest.approx(2.0)
@@ -237,3 +250,23 @@ def test_palu_offline_ratio_matches_rate_for_multi_head_layers(num_kv_heads):
     assert payload.h_key.shape[-1] == int(num_kv_heads * head_dim * rate)
     ratio = compressor.compression_ratio(key, value)
     assert ratio == pytest.approx(1.0 / rate, rel=0.05)
+
+
+def test_whitened_svd_is_exact_at_full_rank_and_beats_plain_svd_on_anisotropic_inputs():
+    """B14: whitening ranks directions by energy on the inputs, as in Palu / SVD-LLM."""
+    from quantizers.palu import whitened_svd_factors, whitening_from_covariance
+
+    torch.manual_seed(0)
+    d_in, d_out, n = 64, 32, 4096
+    scales = torch.logspace(1, -2, d_in)  # strongly anisotropic activations
+    x = torch.randn(n, d_in) * scales
+    w = torch.randn(d_out, d_in)
+    s = whitening_from_covariance(x.T @ x, n)
+    a, b = whitened_svd_factors(w, s, d_out)
+    assert torch.allclose(a @ b, w, atol=1e-3)
+    rank = 8
+    aw, bw = whitened_svd_factors(w, s, rank)
+    ap, bp = truncated_svd_factors(w, rank)
+    err_white = ((x @ (aw @ bw).T) - x @ w.T).norm()
+    err_plain = ((x @ (ap @ bp).T) - x @ w.T).norm()
+    assert err_white < 0.75 * err_plain  # 0.53x on this synthetic case

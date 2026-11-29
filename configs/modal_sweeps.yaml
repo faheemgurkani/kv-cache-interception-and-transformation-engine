@@ -143,10 +143,18 @@ presets:
       token_budget: 512
       hsa_budget: 512
       window_size: 32
-    - label: palu_cr25
+    # Calibrated Palu (audit B14, 2026-11-29): whitened SVD of k_proj/v_proj from 256 x 1024
+    # WikiText-2 *train* tokens, fixed calibration seed across eval seeds. Replaces
+    # `palu_cr25`, whose engine path re-ran an SVD of the whole cache on every decode step.
+    - label: palu_cal_cr25
       name: palu
       compression_rate: 0.25
       group_size: 1
+      calibration: wikitext2
+      calibration_samples: 256
+      calibration_seq_len: 1024
+      calibration_batch_size: 4
+      calibration_seed: 1234
 
 preset_options:
   taxonomy_smoke:

@@ -73,6 +73,9 @@ def ensure_vanilla_attention(model) -> None:
             )
         for layer, fwd in zip(layers, stored):
             layer.self_attn.forward = fwd
+    from framework.palu_online import remove_lowrank_projections
+
+    remove_lowrank_projections(model)
     _clear_online_flags(model)
 
 

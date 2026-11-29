@@ -11,6 +11,7 @@ class IdentityCompressor(KVCompressor):
     """Passthrough compressor used to validate the evaluation pipeline."""
 
     name = "identity"
+    pure_decompress = True  # decompress_kv depends only on the stored payload (engine memo)
     bitwidth = 16
 
     def compress_kv(self, tensor: torch.Tensor, layer: int = 0, mode: str = "key") -> torch.Tensor:

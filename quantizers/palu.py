@@ -88,6 +88,39 @@ def truncated_svd_factors(
     return a, b
 
 
+def whitening_from_covariance(cov: torch.Tensor, n_tokens: int) -> torch.Tensor:
+    """Lower-triangular ``S`` with ``S S^T = X^T X / n`` (damped until positive definite)."""
+    c = cov.double() / max(int(n_tokens), 1)
+    scale = float(c.diagonal().mean().clamp_min(1e-12))
+    eye = torch.eye(c.shape[0], dtype=c.dtype)
+    for damp in (1e-6, 1e-5, 1e-4, 1e-3, 1e-2):
+        s, info = torch.linalg.cholesky_ex(c + damp * scale * eye)
+        if int(info) == 0:
+            return s
+    raise RuntimeError("Calibration covariance is not positive definite even with 1e-2 damping")
+
+
+def whitened_svd_factors(
+    weight: torch.Tensor, whitening: torch.Tensor, rank: int
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Truncation-aware (whitened) SVD: ``W ~= A @ B`` minimising ``||(W - AB) X^T||_F``.
+
+    SVD of ``W S`` (``S S^T = X^T X``) ranks directions by their energy on the calibration
+    inputs, not in raw weight space; ``B = sqrt(S_r) V_r^T S^{-1}``. This is the whitening
+    Palu adopts from SVD-LLM; plain weight SVD (:func:`truncated_svd_factors`) ignores the
+    input distribution and is far lossier (audit B14).
+    """
+    w = weight.double()
+    s_mat = whitening.double()
+    u, sig, vh = torch.linalg.svd(w @ s_mat, full_matrices=False)
+    rank = max(1, min(rank, sig.numel()))
+    sqrt_s = torch.sqrt(sig[:rank])
+    a = u[:, :rank] * sqrt_s.unsqueeze(0)
+    y = sqrt_s.unsqueeze(1) * vh[:rank, :]  # B S = Y  ->  S^T B^T = Y^T
+    b = torch.linalg.solve_triangular(s_mat.T, y.T, upper=True).T
+    return a.float(), b.float()
+
+
 def decompose_projection_g_lrd(
     weight: torch.Tensor,
     *,
@@ -95,8 +128,13 @@ def decompose_projection_g_lrd(
     head_dim: int,
     group_size: int,
     compression_rate: float,
+    whitening: torch.Tensor | None = None,
 ) -> PaluLayerFactors:
-    """Group-head (G-LRD) truncated SVD on a K or V projection weight matrix."""
+    """Group-head (G-LRD) truncated SVD on a K or V projection weight matrix.
+
+    With ``whitening`` (from calibration inputs), each group is factorized by
+    :func:`whitened_svd_factors`; without it, by plain weight SVD (data-free).
+    """
     out_features, in_features = weight.shape
     expected = num_heads * head_dim
     if out_features != expected:
@@ -110,7 +148,10 @@ def decompose_projection_g_lrd(
         row_end = row_start + group_heads * head_dim
         w_group = weight[row_start:row_end, :]
         group_rank = max(1, int(group_heads * head_dim * compression_rate))
-        a, b = truncated_svd_factors(w_group, group_rank)
+        if whitening is None:
+            a, b = truncated_svd_factors(w_group, group_rank)
+        else:
+            a, b = whitened_svd_factors(w_group, whitening, group_rank)
         groups.append(
             PaluGroupFactors(
                 a_key=a,
@@ -132,14 +173,16 @@ def build_layer_factors_from_projections(
     head_dim: int,
     group_size: int,
     compression_rate: float,
+    whitening: torch.Tensor | None = None,
 ) -> PaluLayerFactors:
-    """Build G-LRD factors for both K and V projection weights."""
+    """Build G-LRD factors for both K and V projection weights (shared input whitening)."""
     k_factors = decompose_projection_g_lrd(
         k_weight,
         num_heads=num_kv_heads,
         head_dim=head_dim,
         group_size=group_size,
         compression_rate=compression_rate,
+        whitening=whitening,
     )
     v_factors = decompose_projection_g_lrd(
         v_weight,
@@ -147,6 +190,7 @@ def build_layer_factors_from_projections(
         head_dim=head_dim,
         group_size=group_size,
         compression_rate=compression_rate,
+        whitening=whitening,
     )
     merged: list[PaluGroupFactors] = []
     for kg, vg in zip(k_factors.groups, v_factors.groups, strict=True):
@@ -254,3 +298,44 @@ def decompress_kv_lowrank(payload: PaluLatentPayload) -> tuple[torch.Tensor, tor
     key = flat_k.view(batch, seq_len, num_heads, head_dim).transpose(1, 2)
     value = flat_v.view(batch, seq_len, num_heads, head_dim).transpose(1, 2)
     return key, value
+
+
+def stacked_projection_factors(
+    factors: PaluLayerFactors, mode: str
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Whole-layer G-LRD factors for one projection: ``W ~= A_blockdiag @ B_stacked``.
+
+    ``B_stacked`` (R x in) maps a hidden state to the concatenated group latents and
+    ``A_blockdiag`` (out x R) maps each group's latent back to that group's heads, so
+    ``x @ B^T @ A^T`` is the low-rank K (or V) projection Palu computes online.
+    """
+    if mode not in ("key", "value"):
+        raise ValueError(f"mode must be 'key' or 'value', got {mode!r}")
+    bs = [g.b_key if mode == "key" else g.b_value for g in factors.groups]
+    as_ = [g.a_key if mode == "key" else g.a_value for g in factors.groups]
+    b_stacked = torch.cat(bs, dim=0)
+    a_blockdiag = torch.block_diag(*as_)
+    return a_blockdiag, b_stacked
+
+
+@dataclass
+class PaluTokenSlice:
+    """Online cache entry for one or more tokens of one layer (K or V).
+
+    The tensor is the projection's low-rank output, which the latent of width
+    ``latent_dim`` determines exactly (K additionally passes the model's own k-norm and
+    RoPE, both deterministic given the position). Storage is therefore counted at the
+    latent width, as Palu stores it; the tensor is kept so decode needs no per-family
+    reimplementation of norm and RoPE.
+    """
+
+    tensor: torch.Tensor
+    latent_dim: int
+
+    def storage_bytes(self) -> int:
+        batch, _heads, seq_len, _dim = self.tensor.shape
+        return int(batch * seq_len * self.latent_dim * self.tensor.element_size())
+
+    @property
+    def nbytes(self) -> int:
+        return self.storage_bytes()

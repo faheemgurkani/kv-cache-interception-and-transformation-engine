@@ -97,9 +97,14 @@ Only `KVCompressor` (and its quantizer backend) changes between methods. Model w
 
 | Compressor | Hook | File |
 |---|---|---|
-| RocketKV | Patches Qwen3 eager attention for sparse HSA | `framework/rocketkv_online.py` |
-| QJL | Patches attention to use asymmetric QJL estimator | `framework/qjl_online.py` |
+| RocketKV | Patches eager attention: stage-1 eviction of what is stored, stage-2 HSA subset for each decode step's attention | `framework/rocketkv_online.py` |
+| SnapKV | Patches eager attention: prefill eviction after full causal attention | `framework/snapkv_online.py` |
+| QJL | Patches attention to use asymmetric QJL estimator (stacked sketches reused per layer) | `framework/qjl_online.py` |
+| Palu | Factorized `k_proj` / `v_proj` (instance overrides) | `framework/palu_online.py` |
+| Native MLA (any compressor, `mla_cache: native`) | Caches `c_kv` + `k_pe`, expands through `kv_b_proj` each step | `framework/mla_native.py` |
 | TurboQuant / identity | Standard decompress → full attention | — |
+
+**Attention layers only (2026-11-29).** The engine iterates the cache layers that hold K/V, by model layer index (`iter_attention_kv`); each `CompressedKV.layer` maps a payload back to its layer. Interleaved hybrids (Qwen3.5: Gated-DeltaNet layers hold conv + recurrent state, no K/V) keep that state untouched, as Falcon-H1 keeps its Mamba state. Patches skip layers without `self_attn`.
 
 ### 2.3 Compressor interface (`compressors/base.py`)
 
@@ -219,10 +224,9 @@ SnapKV-inspired prefix scoring:
 
 At decode time, select up to `hsa_budget` tokens for attention:
 
-1. Approximate scores: mean over GQA query groups of \( Q K^\top \) at current query position.
-2. Take top-k dynamic indices; **union** with permanent (stage-1) global indices.
-3. If union exceeds budget, prioritize permanent tokens then fill from dynamic scores.
-4. Physical cache eviction: only selected K/V written to sparse cache (`_write_sparse_cache`).
+1. Approximate scores: mean over GQA query groups of \( Q K^\top \) at the current query position (exact scores, not RocketKV's reduced-dimension approximation).
+2. Take the top-`hsa_budget` stored tokens by score; the newest token (the query's own key) is always included.
+3. Attention for this step runs over that subset only; the **cache keeps stage 1's selection** (audit B15, 2026-11-29: the subset used to be written back, and the whole permanent prefix was forced in, so `hsa_budget < token_budget` evicted permanently and dropped the recent window).
 
 ### 5.3 Global index tracking
 
@@ -262,7 +266,8 @@ G-LRD group-head low-rank factorization of the `k_proj` / `v_proj` weights (`gro
 
 - **Calibration (default, audit B14):** each layer's attention-input covariance `XᵀX` is accumulated over `calibration_samples × calibration_seq_len` (default 256 × 1024) tokens from the WikiText-2 **train** split, at seeded offsets (`calibration_seed`, fixed across eval seeds), disjoint from the test split BEHAVIOR scores. Each head group is factorized by a whitened SVD, `W S = U Σ Vᵀ` with `S Sᵀ = XᵀX / n` (Cholesky, damped), `A = U_r Σ_r^{1/2}`, `B = Σ_r^{1/2} V_rᵀ S⁻¹`, which minimizes `‖(W − AB) Xᵀ‖` on the calibration inputs (Palu's use of SVD-LLM whitening). `calibration="none"` gives the data-free weight SVD, far lossier (Qwen3-0.6B at rate 0.25 on CPU: 13.3 nats vs 2.5 calibrated).
 - **Online (BEHAVIOR / SYSTEM):** `framework/palu_online.py` runs the factorized projections (`h = x Bᵀ`, `K = h Aᵀ`, then the model's own k-norm and RoPE). Each token's K/V is stored once, never recompressed, and counted at the latent width. Reconstruction cost over the cache is not separately timed, so SYSTEM understates Palu's overhead.
-- **FIDELITY:** still a post-hoc truncated SVD of the cached K/V, i.e. not the online method; to be aligned before H4.
+- **FIDELITY (2026-11-29):** scores the online reconstruction, not a cache SVD: `palu_fidelity_reconstruction` passes each layer's attention input from the reference forward through the factorized projections, k-norm, key scaling and RoPE, so K̂/V̂ equal what the engine stores and differ from the cached K/V only by Palu's low-rank error on identical inputs.
+- **MLA:** undefined (no `k_proj` / `v_proj`; MLA's `kv_b_proj` is already the low-rank factor). Sweeps skip it on MLA models.
 - **Not implemented:** Fisher-information rank search and low-rank-aware quantization.
 - **Offline cost:** `cost.offline` reports the calibration dataset, token count and measured time (calibration forward passes plus factorization).
 
@@ -312,7 +317,8 @@ Runs through `KVCacheEngine`, i.e. compressed KV actually driving autoregressive
 |---|---|---|---|
 | Perplexity (baseline) | `eval/behavior/task_quality.py` | One standard HF forward; NLL over the **same positions** as the compressed run (the last `DEFAULT_PPL_DECODE_TOKENS = 64`; ≤ half the sequence for short inputs) | on (`include_baselines`) |
 | Perplexity (compressed) | `eval/behavior/task_quality.py` | Prefill `seq_len − 64` tokens via `engine.step` (logits unscored except the last), compress, then teacher-force the last 64 tokens one `engine.step` at a time reading the compressed cache; explicit mask + logical position_ids. Same protocol for every compressor (audit B1; see `docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md`). **Not comparable with PPL from before 2026-10-01.** | **on** |
-| Retrieval | `eval/behavior/retrieval.py` | Needle-in-haystack: unique numeric code embedded at a controlled depth in a synthetic filler context; exact-match accuracy on recall via `engine.generate` | **on** (default) |
+| Retrieval | `eval/behavior/retrieval.py` | Needle-in-haystack: unique numeric code embedded at a controlled depth in a synthetic filler context; exact-match accuracy on recall via `engine.generate` | **on** (default; off in `c2_grid`) |
+| RULER-style retrieval (R14, medium) | `eval/behavior/ruler.py` | NIAH single / multi-key (3 distractor keys) / multi-value (3 values), natural WikiText-2 *train* haystack, needle depths 0.1 / 0.5 / 0.9, `KV_RULER_TRIALS` (default 2) trials per cell, RULER base-model completion template; score = fraction of expected values in the completion | opt-in (`--ruler`; on in `c2_grid`) |
 | Instruction following | `eval/behavior/instruction_following.py` | Yes/no format-constrained prompts; fraction of completions that are a single word from the allowed set, checked structurally (not content-correctness) | **on** (default) |
 | Reasoning | `eval/behavior/reasoning.py` | Synthetic multi-step add/subtract chains; exact-match accuracy on the final integer | opt-in (`--reasoning`) |
 
@@ -485,3 +491,18 @@ See [CURRENT_STATE.md](CURRENT_STATE.md):
 **Recommended first evaluation run** (the order the original TurboQuant Phase 1 validation actually used, before Phase 5's full sweep grid existed — still a reasonable order for smoke-testing a new compressor or model): (1) Memory Compression, (2) Attention Preservation, (3) Perplexity (WikiText-2), (4) Throughput — i.e. cheapest/fastest-to-compute FIDELITY metrics first, BEHAVIOR next, SYSTEM last.
 
 **Long-context scaling (required by the adopted reframe, not yet implemented — R5 / E2):** context lengths currently top out at 512 (`configs/model.yaml`); the shortlist's common ceiling is ~4K (OLMo2-1B `max_position_embeddings` = 4096). The most valuable follow-up sweep is running all three branches (FIDELITY/memory, BEHAVIOR/perplexity+retrieval, SYSTEM/throughput+VRAM+bandwidth) at 4K/8K/16K/32K — this is where KV compression matters most, and where needle-in-haystack retrieval becomes a real test of "does compression lose buried information" rather than a near-trivial short-context check. Tracked as R5 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
+
+
+## 10. MLA caches (E4, 2026-11-29)
+
+HF's eager `DeepseekV3Attention` caches the expanded per-head K/V (TinyDeepSeek: 4 × (64 + 32) = 384 elements per token per layer). With `mla_cache: native` (`--mla-cache native`, `EvalJobSpec.mla_cache`), `framework/mla_native.py` caches only `c_kv = kv_a_layernorm(kv_a_proj_with_mqa(x)[:256])` and the rotated RoPE key `k_pe` (32): 288 elements, in the K and V slots. Each step expands them through `kv_b_proj`; with identity this equals HF's computation (test tolerance 1e-3 nats per token, observed 1.5e-5).
+
+| Method | Expanded cache | Native latent |
+|---|---|---|
+| identity, TurboQuant | per-head K/V | `c_kv` (key slot) and `k_pe` (value slot), per token |
+| SnapKV | per-head selection | one token set per layer: window votes over expanded keys, summed over heads |
+| RocketKV | one stage-1 set per layer | same set, applied to latent rows; HSA over expanded keys |
+| QJL | yes | **undefined** (QJL keeps values exact; the latent is also the value source) |
+| Palu | **undefined** | **undefined** |
+
+FIDELITY on the native cache: representation metrics on `c_kv` / `k_pe`; attention metrics on the expansion of the stored and of the round-tripped latents. `fidelity.memory` records `cache_representation`, `mla_expanded_kv_bytes`, `mla_native_kv_bytes` and `kv_ratio_vs_native_latent` (compressed bytes against a native deployment), for H3(a).

@@ -400,13 +400,32 @@ The `i220485` results volumes were backed up to `results/archive/2026-11-29_moda
 | 1 | Pass the profile per command: `MODAL_PROFILE=<p> KV_MODAL_PROFILE=<p>`. Never `modal profile activate` | Another terminal runs a different account; the guard (`modal_assert_profile.py`, `REQUIRED_MODAL_PROFILE`) must see the intended one, inside the container too (M1) |
 | 2 | Call Modal as `.venv/bin/python -m modal` | The `.venv/bin/*` launchers still point at the repo's old folder name and fail; `resolve_modal` in the shell scripts can then fall back to a system Python |
 | 3 | Create `huggingface-secret` (`HF_TOKEN`) | Gemma3 is gated |
-| 4 | Run `ensure_model` per model config, then confirm the HF revision: Qwen3-0.6B `c1899de2…`, Falcon-H1-0.5B `59fb76e8…`, Gemma3-270M `9b0cfec8…`; WikiText `b08601e0…` | `ensure_model` downloads HF `main` without a revision pin; the pilot cells were produced on these revisions |
+| 4 | Run `ensure_model` per model config, then confirm the HF revision: Qwen3-0.6B `c1899de2…`, Falcon-H1-0.5B `59fb76e8…`, Gemma3-270M `9b0cfec8…`, OLMo-2-0425-1B `a1847dff…`, Qwen3.5-0.8B-Base `dc7cdfe2…`, TinyDeepSeek-0.5B `c4b976c3…`; WikiText `b08601e0…` | Before #219 `ensure_model` downloaded HF `main`; since 2026-11-29 it downloads the exact checkpoint files at the pinned revision (`snapshot_download`), not a `save_pretrained` re-save, which had rewritten the Gemma3 volume |
 | 5 | Pin one exact GPU model, or check `hardware.device_name` and keep each model's identity and compressed cells on the same device | `gpu: a10g` was served as both A10 and A10G; fp16 identity baselines differ by up to 0.007 nats between them |
 | 6 | Check the spend limit / credit before launching, and launch the longest jobs first | The `i220485` workspace was disabled mid-run on 2026-11-27, killing the remaining jobs |
 | 7 | Keep the 2K timeouts (Qwen3 6 h, Falcon-H1 8 h) | At 2K, TurboQuant took 160 min and Palu 173 min on Qwen3; Falcon-H1 TurboQuant exceeded 3 h |
 | 8 | Launch from a clean commit; pass `--no-resume` after any metric-affecting change | Results resume by file stem; stale pre-fix files on a volume would otherwise be reused (B10–B13) |
 | 9 | Smoke-test identity plus one compressor per model at ctx 128 before 2K | Catches setup errors in minutes rather than hours |
 | 10 | Fetch with `volume get <vol> / <existing-dir>/` | If the destination is not an existing directory, every file is written to the same path and only one survives |
+
+### Clean grid (R13) runbook (prepared 2026-11-29; launch only with the user's go-ahead)
+
+Preset `c2_grid` (14 configurations, seeds 0–7, ctx 512 + 2048 from the preset) per model config, from a clean launch worktree at one commit:
+
+```bash
+P="MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs"
+for m in olmo2_1b qwen3_0.6b falcon_h1_0.5b qwen3_5_0.8b tinydeepseek_0.5b; do   # Gemma3: model_gemma3_270m.yaml + modal_gemma3.yaml
+  env $P KV_MODEL_CONFIG=configs/model_$m.yaml KV_MODAL_CONFIG=configs/modal_$m.yaml \
+    .venv/bin/python -m modal run modal_app/worker.py::ensure_model      # once per new volume
+  env $P KV_MODEL_CONFIG=configs/model_$m.yaml KV_MODAL_CONFIG=configs/modal_$m.yaml \
+    .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset c2_grid --output c2_grid_$m --no-resume
+done
+# TinyDeepSeek again on the native latent (H3):
+env $P KV_MODEL_CONFIG=configs/model_tinydeepseek_0.5b.yaml KV_MODAL_CONFIG=configs/modal_tinydeepseek_0.5b.yaml \
+  .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset c2_grid --mla-cache native --output c2_grid_tinydeepseek_native --no-resume
+```
+
+Jobs: 224 per model, TinyDeepSeek 176 (expanded, no Palu) + 160 (native, no QJL / Palu): 1,456 in all. Analyse per context length: `scripts/analyze_rank_transfer.py <model dirs> --context-length 512` (and 2048; Bonferroni over both by default), `scripts/export_realized_savings.py`, `scripts/analyze_break_even.py`.
 
 ### References
 

@@ -28,7 +28,7 @@ Which models this engine has been pointed at, what their KV-cache architecture a
 | 3 | `gemma3_270m` | MQA (4Q/1KV) + alternating local/global attention | ✅ fully supported (`gemma3_text` adapter + per-layer RoPE; 86th commit) |
 | 4 | `falcon_h1_0.5b` | Hybrid: attention (8Q/2KV GQA) + Mamba2, combined per layer | ✅ fully supported (`falcon_h1` adapter + hybrid memory; all gates pass) |
 | 5 | `tinydeepseek_0.5b` | MLA (native `deepseek_v3`, `kv_lora_rank=256`) | ⚠️ Gate B pass; Gate C fails (expanded KV, not native latent; 94th commit). Native latent now required for H3 (E4) |
-| 6 (planned) | Qwen3.5 sub-2B (model TBD) | Hybrid: attention + Gated DeltaNet | ❌ not started (E3). `transformers` 5.12.1 ships `qwen3_5`; Gates A–C not yet run |
+| 6 | `Qwen/Qwen3.5-0.8B-Base` @ `dc7cdfe` (`models/qwen3_5_0.8b`) | Hybrid: 18 Gated-DeltaNet + 6 gated full-attention layers (GQA 8Q/2KV, head_dim 256, partial RoPE 0.25) | ✅ Gates A–C (E3, 2026-11-29). Loads as `Qwen3_5ForCausalLM`; only the 6 attention layers hold K/V; GDN conv + recurrent state (fp32, ≈ 1 MiB per layer) passes through |
 
 All five shortlist models were confirmed end to end via reference tests and live gate evaluation (2026-08-19). This is engine compatibility, not study results.
 
@@ -76,7 +76,7 @@ Full technical detail per item: `ENGINE_INTERNALS.md §8` (code-level proposals)
 1. **`load_attention_ops` branches.** ✅ **Done for all five families** (`gemma3_text`, `deepseek_v3`, `falcon_h1`).
 2. **Per-layer RoPE selection** — ✅ **done for Gemma3** (`framework/rope.py::build_rope_context().get_rope(layer_idx)` in FIDELITY/attention).
 3. **Hybrid state interface** — ✅ **done (WP1):** `iter_layer_states()` + `visible_state_bytes()`. Falcon Gate C passes; Mamba compression remains passthrough by policy.
-4. **Latent-KV (MLA) state type** — still open for TinyDeepSeek (Gate C fails until native `kv_lora_rank` interception).
+4. **Latent-KV (MLA) state type** — done 2026-11-29 (E4): `framework/mla_native.py` caches `c_kv` (256) + `k_pe` (32); Gate C passes with `mla_cache: native`. The expanded path (HF default) still fails Gate C by design and is kept as the H3 comparison.
 5. **`--skip-fidelity` flag** — ✅ **implemented (WP1).**
 
 None of items 1–4 are "just add another `if model_type == ...:` branch" in the long run — they match the `ModelAdapterRegistry` / `StateAdapter` / typed-per-layer-state direction already sketched in `ENGINE_INTERNALS.md §8` as the durable shape for this engine as more architecture families are added.

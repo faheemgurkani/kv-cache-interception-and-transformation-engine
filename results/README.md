@@ -9,10 +9,10 @@ Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_
 
 | Path | Contents | Status |
 |---|---|---|
-| `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, incomplete (32 of 45 cells); see its README |
+| `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); see its README |
 | `audit_verify_b3_20261126T222732Z.*` | R2: Modal verification of audit fixes B3/B8 (Gemma3, ctx 128, clean commit `3523079`) | Verification only, not a study result |
 
-Analyse the pilot with `.venv/bin/python scripts/analyze_rank_transfer.py results/c2_pilot/*/`.
+Analyse the pilot with the command in `c2_pilot/README.md` (pass the three model folders).
 
 ## Archive
 
@@ -21,6 +21,7 @@ Analyse the pilot with `.venv/bin/python scripts/analyze_rank_transfer.py result
 | `archive/2026-07_legacy_phase5/` | Qwen3-1.7B / OLMo2-1B Phase-5 bundles and early runs (invalid) |
 | `archive/2026-09_gemma3_pre_audit/` | Gemma3 bundles the Oct-2026 audit was performed on (invalid) |
 | `archive/2026-11_c2_pilot_pre_fix/` | Pilot eviction cells from before the B10–B13 fixes (invalid) |
+| `archive/2026-11_c2_pilot_replaced/` | Pilot cells replaced on 2026-11-29: old Palu (B14) and cells that ran on an A10G |
 | `archive/2026-11-29_modal_i220485_volume_backup/` | Raw backup of the retired `i220485` Modal results volumes, with a per-file `MANIFEST.md` |
 
 Legacy human-readable tables: [`docs/results/archive/`](../docs/results/archive/).

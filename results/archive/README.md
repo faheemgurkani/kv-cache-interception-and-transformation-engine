@@ -9,6 +9,7 @@ Current results live one level up (see [`../README.md`](../README.md)).
 | `2026-07_legacy_phase5/` | 2026-06 to 2026-08 | Qwen3-1.7B and OLMo2-1B Phase-5 bundles (`phase5_modal_*`, `olmo2_phase5_*`), early smoke runs, raw Modal mirrors (`modal_volume*`), the Aug cross-dimensional and method-dimension exports, shortlist identity checks | Invalidated by the Oct-2026 audit (B1–B8). The published summary bundles stay in git for history |
 | `2026-09_gemma3_pre_audit/` | 2026-09 | Gemma3 `gemma3_full_eval_*` and `taxonomy_smoke_*` runs | The bundle the Oct-2026 audit was performed on; invalid |
 | `2026-11_c2_pilot_pre_fix/` | 2026-11-27 | C2 pilot SnapKV/RocketKV cells on Qwen3-0.6B and Falcon-H1 from before #214 | Audit B10–B13 (eviction on sliding layers, RocketKV scoring and indices, Falcon-H1 key scaling) |
+| `2026-11_c2_pilot_replaced/` | 2026-11-27 | Old pilot Palu cells (per-step cache SVD, audit B14) and cells that ran on an A10G (Falcon-H1 identity s0–s1, Qwen3 SnapKV / RocketKV s2) | Replaced on 2026-11-29 so every pilot cell runs on one GPU model (NVIDIA A10) |
 | `2026-11-29_modal_i220485_volume_backup/` | to 2026-11-27 | Full download of the `i220485` Modal results volumes before that account was retired | Raw and mixed; per-file verdicts in its `MANIFEST.md`. Valid cells are duplicated in `results/c2_pilot/` |
 
 Only this README and the legacy published summary bundles under `2026-07_legacy_phase5/` are

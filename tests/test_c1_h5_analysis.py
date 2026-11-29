@@ -28,16 +28,33 @@ def test_h2_prediction_formula():
     assert h2_prediction(100.0, 100.0, 4.0) == pytest.approx(200.0 / 125.0)
 
 
-def test_savings_rows_attach_quality_and_realized_ratio():
+def test_savings_rows_attach_quality_and_predict_from_nominal_ratio():
     rows = build_savings_rows([
-        _payload("identity_baseline", "identity", 1.0, [1.0, 1.0]),
+        _payload("identity_baseline", "identity", 1.0, [1.0, 1.0],
+                 memory={"compression_ratio": 1.0, "recurrent_state_bytes": 100, "attention_kv_bytes": 100}),
+        # Measured KV ratio 3.0 (overheads), nominal 4: R_hat must use the nominal 4, not 3.
         _payload("tq_full_b4", "turboquant", 4.0, [1.5, 1.5],
-                 memory={"compression_ratio": 2.0, "kv_compression_ratio": 4.0, "recurrent_state_bytes": 100, "attention_kv_bytes": 100}),
+                 memory={"compression_ratio": 1.5, "kv_compression_ratio": 3.0, "recurrent_state_bytes": 100, "attention_kv_bytes": 100}),
     ])
     tq = next(r for r in rows if r.label == "tq_full_b4")
     assert tq.delta_nll == pytest.approx(0.5)
-    assert tq.realized_over_nominal == pytest.approx(0.5)
-    assert tq.h2_predicted_ratio == pytest.approx(1.6)
+    assert tq.realized_over_nominal == pytest.approx(0.375)
+    assert tq.h2_predicted_ratio == pytest.approx(1.6)  # (100 + 100) / (100 + 100 / 4)
+    assert tq.h2_prediction_deviation == pytest.approx(1.5 / 1.6 - 1)
+
+
+def test_h6_compares_speedup_at_2048_with_512():
+    from eval.system.speedup import h6_verdict, speedup_table
+
+    def job(label, ctx, tps):
+        p = _payload(label, label, 4.0, [1.0], ctx=ctx)
+        p["system"] = {"latency_throughput": {"tokens_per_second": tps}}
+        return p
+
+    table = speedup_table([job("identity_baseline", 512, 10.0), job("identity_baseline", 2048, 5.0),
+                           job("snapkv_x4", 512, 10.0), job("snapkv_x4", 2048, 6.0)])
+    assert table["gqa_qwen3"]["snapkv_x4"] == {512: 1.0, 2048: 1.2}
+    assert h6_verdict(table)["verdict"] == "supported"
 
 
 def test_break_even_defined_only_at_matched_quality():

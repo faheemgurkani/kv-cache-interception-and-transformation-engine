@@ -10,8 +10,13 @@ One row per (architecture, configuration, context length), averaged over seeds:
 * quality attached: mean ΔNLL vs the engine identity job (same architecture, context, seed)
   and the RULER mean score when present.
 
-For hybrids the frozen H2 prediction ``R_hat(L) = (S + K L) / (S + K L / r)`` (S recurrent
-bytes, K L attention bytes, r measured KV-only ratio) is reported with its deviation.
+For hybrids the H2 prediction ``R_hat(L) = (S + K L) / (S + K L / r)`` is reported with its
+deviation. Amendment (c) (2026-11-29): S and K L are the *uncompressed* recurrent and
+attention bytes (the identity job at the same context: architecture facts) and r is the
+method's **nominal** ratio. Using the measured KV-only ratio, as first written, made R_hat
+equal R by construction. Now the test asks whether a method's claimed ratio plus the
+architecture predicts its realized total-state saving; overheads (metadata, layers left
+uncompressed) show up as deviation.
 """
 
 from __future__ import annotations
@@ -22,7 +27,12 @@ from dataclasses import asdict, dataclass
 
 from eval.cross_dim.grid_io import BASELINE_LABEL, arch_key, job_context, job_seed
 
-H2_FROZEN = {"nominal_budget": 4.0, "max_ratio_over_nominal_at_512": 0.9, "max_prediction_deviation": 0.10}
+H2_FROZEN = {
+    "nominal_budget": 4.0,
+    "max_ratio_over_nominal_at_512": 0.9,
+    "max_prediction_deviation": 0.10,
+    "contexts": (512, 2048),  # amendment (c): 4096 is future work
+}
 
 
 @dataclass
@@ -63,9 +73,13 @@ def h2_prediction(recurrent_bytes: float, attention_bytes: float, kv_ratio: floa
 
 def build_savings_rows(payloads: list[dict]) -> list[SavingsRow]:
     identity: dict[tuple[str, int, int], list[float]] = {}
+    identity_mem: dict[tuple[str, int], dict] = {}
     for p in payloads:
         if p.get("label") == BASELINE_LABEL and _token_nlls(p):
             identity.setdefault((arch_key(p), job_context(p), job_seed(p)), _token_nlls(p))
+        mem = ((p.get("fidelity") or {}).get("memory")) or {}
+        if p.get("label") == BASELINE_LABEL and mem:
+            identity_mem.setdefault((arch_key(p), job_context(p)), mem)
 
     groups: dict[tuple[str, str, int], list[dict]] = defaultdict(list)
     for p in payloads:
@@ -87,8 +101,10 @@ def build_savings_rows(payloads: list[dict]) -> list[SavingsRow]:
         recurrent = _mean(m.get("recurrent_state_bytes") for m in mems)
         attention = _mean(m.get("attention_kv_bytes") for m in mems)
         predicted = deviation = None
-        if recurrent and attention and kv:
-            predicted = h2_prediction(recurrent, attention, kv)
+        ref = identity_mem.get((arch, ctx)) or {}
+        s_bytes, kl_bytes = ref.get("recurrent_state_bytes"), ref.get("attention_kv_bytes")
+        if s_bytes and kl_bytes and nominal and label != BASELINE_LABEL:
+            predicted = h2_prediction(float(s_bytes), float(kl_bytes), float(nominal))
             deviation = (total - predicted) / predicted if total and predicted else None
         rows.append(
             SavingsRow(
@@ -113,10 +129,11 @@ def build_savings_rows(payloads: list[dict]) -> list[SavingsRow]:
 
 
 def h2_verdicts(rows: list[SavingsRow], frozen: dict = H2_FROZEN) -> dict[str, dict]:
-    """Apply the frozen H2 rule per hybrid architecture on configurations at 4x nominal.
+    """Apply the H2 rule (amendment (c)) per hybrid architecture at 4x nominal.
 
-    Needs 512, 2048 and 4096 tokens; with fewer context lengths the verdict is
-    ``incomplete`` (4096 is deferred in the 2026-11-29 grid) and the partial checks are listed.
+    Needs every context in ``frozen["contexts"]`` (512 and 2048); otherwise ``incomplete``.
+    Supported if, for every configuration, R / 4 <= 0.9 at 512, R rises with context, and R is
+    within 10% of R_hat at every context.
     """
     out: dict[str, dict] = {}
     hybrids = sorted({r.architecture for r in rows if r.recurrent_state_bytes})
@@ -143,7 +160,7 @@ def h2_verdicts(rows: list[SavingsRow], frozen: dict = H2_FROZEN) -> dict[str, d
                     (abs(r.h2_prediction_deviation) for r in rs if r.h2_prediction_deviation is not None), default=None
                 ),
             }
-        complete = all({512, 2048, 4096} <= set(c["contexts"]) for c in checks.values()) and checks
+        complete = all(set(frozen["contexts"]) <= set(c["contexts"]) for c in checks.values()) and checks
         passed = all(
             (c["ratio_over_nominal_at_512"] or 99) <= frozen["max_ratio_over_nominal_at_512"]
             and c["rises_with_context"]

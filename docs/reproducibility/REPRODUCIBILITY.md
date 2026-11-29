@@ -410,22 +410,31 @@ The `i220485` results volumes were backed up to `results/archive/2026-11-29_moda
 
 ### Clean grid (R13) runbook (prepared 2026-11-29; launch only with the user's go-ahead)
 
-Preset `c2_grid` (14 configurations, seeds 0–7, ctx 512 + 2048 from the preset) per model config, from a clean launch worktree at one commit:
+Scope per reframe doc §5.1 amendment (c): `c2_grid` (10 configurations, seeds 0–7, ctx 2048 from the preset) on six architecture runs, plus `h2_memory` (Falcon-H1, Qwen3.5) and `h6_speed` (all). From a clean launch worktree at one commit:
 
 ```bash
 P="MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs"
-for m in olmo2_1b qwen3_0.6b falcon_h1_0.5b qwen3_5_0.8b tinydeepseek_0.5b; do   # Gemma3: model_gemma3_270m.yaml + modal_gemma3.yaml
-  env $P KV_MODEL_CONFIG=configs/model_$m.yaml KV_MODAL_CONFIG=configs/modal_$m.yaml \
-    .venv/bin/python -m modal run modal_app/worker.py::ensure_model      # once per new volume
-  env $P KV_MODEL_CONFIG=configs/model_$m.yaml KV_MODAL_CONFIG=configs/modal_$m.yaml \
-    .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset c2_grid --output c2_grid_$m --no-resume
-done
-# TinyDeepSeek again on the native latent (H3):
-env $P KV_MODEL_CONFIG=configs/model_tinydeepseek_0.5b.yaml KV_MODAL_CONFIG=configs/modal_tinydeepseek_0.5b.yaml \
-  .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset c2_grid --mla-cache native --output c2_grid_tinydeepseek_native --no-resume
+run() {  # run <model> <modal-config> <preset> <output> [--seeds ...] [--mla-cache native]
+  env MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs KV_MODEL_CONFIG=configs/model_$1.yaml KV_MODAL_CONFIG=configs/$2.yaml \
+    .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset $3 --output $4 --no-resume --sync "${@:5}"
+}
+# Wave 1 (cost calibration): seed 0 everywhere, longest models first.
+run falcon_h1_0.5b modal_falcon_h1_0.5b c2_grid c2_grid_falcon_w1 --seeds 0
+run olmo2_1b modal_olmo2_1b c2_grid c2_grid_olmo2_w1 --seeds 0
+# ... qwen3_0.6b, qwen3_5_0.8b, gemma3_270m (modal_gemma3), tinydeepseek_0.5b, and
+run tinydeepseek_0.5b modal_tinydeepseek_0.5b c2_grid c2_grid_tinydeepseek_native_w1 --seeds 0 --mla-cache native
+# Waves 2-3: --seeds 1,2,3 then 4,5,6,7. H2 / H6: --preset h2_memory (hybrids) and --preset h6_speed (all).
 ```
 
-Jobs: 224 per model, TinyDeepSeek 176 (expanded, no Palu) + 160 (native, no QJL / Palu): 1,456 in all. Analyse per context length: `scripts/analyze_rank_transfer.py <model dirs> --context-length 512` (and 2048; Bonferroni over both by default), `scripts/export_realized_savings.py`, `scripts/analyze_break_even.py`.
+In zsh, pass flags literally (an unquoted `$var` holding `--mla-cache native` arrives as one argument).
+
+**Spend safety (budget cap $80).**
+1. The account owner sets a Modal workspace budget limit (dashboard → Usage) slightly above the cap before launch; jobs are stopped, not silently over-run.
+2. Wave 1 is ≈ 1/8 of the grid. After it, project the total from measured job durations (`started_at` / `finished_at`, plus ~1 min container start per job, at the A10 rate) and continue only if grid + H2 + H6 stays under the cap. Check the dashboard spend after every wave.
+3. Launch the longest jobs first within a wave, so a stop loses the least; every finished job is persisted on the results volume and resumes by stem (drop `--no-resume` only when resuming the same commit).
+4. If a projection exceeds the cap, cut in this order and record it as a dated amendment before continuing: TurboQuant 8-bit (2×), then seeds 6–7 (keep ≥ 6).
+
+Analysis: `scripts/analyze_rank_transfer.py <model dirs>` (H1, ctx 2048), `scripts/export_realized_savings.py <h2 + grid dirs>` (C1, H2), `scripts/analyze_break_even.py <grid dirs>` (H5), `scripts/analyze_speedup.py <h6 dirs>` (H6).
 
 ### References
 

@@ -131,6 +131,10 @@ def eval_worker(job: dict) -> dict:
 
         model_path = _ensure_model_weights()
         modal_cfg = load_modal_config()
+        if spec.throughput_repeats:
+            import os
+
+            os.environ["KV_THROUGHPUT_REPEATS"] = str(int(spec.throughput_repeats))
 
         compressor = get_compressor(
             spec.compressor,
@@ -155,6 +159,9 @@ def eval_worker(job: dict) -> dict:
         include_baselines = kpi_effective["include_baselines"]
         result = runner.run(
             spec.context_length,
+            run_fidelity=spec.run_fidelity,
+            run_behavior=spec.run_behavior,
+            run_system=spec.run_system,
             run_perplexity=not spec.skip_perplexity,
             run_throughput=not spec.skip_throughput,
             run_retrieval=spec.run_retrieval,

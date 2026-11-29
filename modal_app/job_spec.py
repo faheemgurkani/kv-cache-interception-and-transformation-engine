@@ -24,6 +24,11 @@ JOB_OPTION_KEYS = (
     "run_retrieval",
     "run_instruction_following",
     "run_ruler",
+    "run_fidelity",
+    "run_behavior",
+    "run_system",
+    "throughput_repeats",
+    "stem_tag",
 )
 
 
@@ -44,6 +49,14 @@ class EvalJobSpec:
     run_retrieval: bool = True
     run_instruction_following: bool = True
     run_ruler: bool = False
+    # Branch toggles and SYSTEM repeats for the cheap H2 (memory-only) and H6 (speed-only)
+    # presets (amendment (c), 2026-11-29). ``stem_tag`` keeps their files apart from grid
+    # jobs of the same configuration on the same results volume.
+    run_fidelity: bool = True
+    run_behavior: bool = True
+    run_system: bool = True
+    throughput_repeats: int | None = None
+    stem_tag: str | None = None
     # Evaluation seed (context start document, synthetic-task RNG, compressor RNG via
     # compressors.registry.seeded_compressor_kwargs). None = legacy single-seed job (0).
     eval_seed: int | None = None
@@ -72,6 +85,8 @@ class EvalJobSpec:
         stem = self._config_stem()
         if self.mla_cache == "native":
             stem = f"{stem}_mlanative"
+        if self.stem_tag:
+            stem = f"{stem}_{self.stem_tag}"
         return stem if self.eval_seed is None else f"{stem}_s{int(self.eval_seed)}"
 
     def _config_stem(self) -> str:
@@ -229,6 +244,11 @@ def build_sweep_jobs(
                     run_retrieval=bool(job_opts.get("run_retrieval", True)),
                     run_instruction_following=bool(job_opts.get("run_instruction_following", True)),
                     run_ruler=bool(job_opts.get("run_ruler", False)),
+                    run_fidelity=bool(job_opts.get("run_fidelity", True)),
+                    run_behavior=bool(job_opts.get("run_behavior", True)),
+                    run_system=bool(job_opts.get("run_system", True)),
+                    throughput_repeats=job_opts.get("throughput_repeats"),
+                    stem_tag=job_opts.get("stem_tag"),
                     eval_seed=seed,
                     mla_cache=mla_cache,
                 )

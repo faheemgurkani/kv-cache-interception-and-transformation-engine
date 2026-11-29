@@ -506,3 +506,7 @@ HF's eager `DeepseekV3Attention` caches the expanded per-head K/V (TinyDeepSeek:
 | Palu | **undefined** | **undefined** |
 
 FIDELITY on the native cache: representation metrics on `c_kv` / `k_pe`; attention metrics on the expansion of the stored and of the round-tripped latents. `fidelity.memory` records `cache_representation`, `mla_expanded_kv_bytes`, `mla_native_kv_bytes` and `kv_ratio_vs_native_latent` (compressed bytes against a native deployment), for H3(a).
+
+## 11. Scope limits and future work (amendment (c), 2026-11-29)
+
+The clean grid runs at 2048 tokens with nominal budgets 2× and 4×. Not covered, and stated as limitations: 4096-token context (so H2 and H6 compare 512 with 2048), the 8× budget, full RULER at ≥ 4K, Palu's Fisher rank search and low-rank-aware quantization, RocketKV's reduced-dimension score approximation, and physically bit-packed storage (compressed sizes are accounted from payload bits, not measured from allocator memory).

@@ -156,13 +156,13 @@ presets:
       calibration_batch_size: 4
       calibration_seed: 1234
 
-  # Clean grid (R11 -> R13, 2026-11-29). Matched nominal budgets 2x / 4x / 8x per method
-  # (frozen design §5.1): TurboQuant 8/4/2 bits; SnapKV and RocketKV keep L/2, L/4, L/8
-  # tokens (`per_context` fractions of the job's context length L); Palu rank rate
-  # 0.5/0.25/0.125. QJL's ratio is fixed (~1.9x) and joins the 2x budget, flagged as
-  # approximately matched. RocketKV's stage-2 sparse attention attends to half of the kept
-  # tokens (`hsa_budget` = token_budget / 2) so its second stage is active, unlike the pilot.
-  c2_grid:
+  # Clean grid (R11 -> R13; scope per amendment (c) of the reframe doc, 2026-11-29).
+  # Matched nominal budgets 2x and 4x per method (frozen design §5.1; 8x is future work):
+  # TurboQuant 8/4 bits; SnapKV and RocketKV keep L/2, L/4 tokens (`per_context` fractions of
+  # the job's context length L); Palu rank rate 0.5/0.25. QJL's ratio is fixed (~1.9x) and
+  # joins the 2x budget, flagged as approximately matched. RocketKV's stage-2 sparse attention
+  # attends to half of the kept tokens (`hsa_budget` = token_budget / 2).
+  c2_grid: &grid_configs
     - label: identity_baseline
       name: identity
     - label: tq_full_b8
@@ -173,10 +173,6 @@ presets:
       name: turboquant
       stage: full
       bitwidth: 4
-    - label: tq_full_b2
-      name: turboquant
-      stage: full
-      bitwidth: 2
     - label: qjl_default
       name: qjl
       bitwidth: 1
@@ -190,11 +186,6 @@ presets:
       window_size: 32
       kernel_size: 5
       per_context: {max_capacity_prompt: 0.25}
-    - label: snapkv_x8
-      name: snapkv
-      window_size: 32
-      kernel_size: 5
-      per_context: {max_capacity_prompt: 0.125}
     - label: rocketkv_x2
       name: rocketkv
       window_size: 32
@@ -203,10 +194,6 @@ presets:
       name: rocketkv
       window_size: 32
       per_context: {token_budget: 0.25, hsa_budget: 0.125}
-    - label: rocketkv_x8
-      name: rocketkv
-      window_size: 32
-      per_context: {token_budget: 0.125, hsa_budget: 0.0625}
     - label: palu_cal_cr50
       name: palu
       compression_rate: 0.5
@@ -225,15 +212,39 @@ presets:
       calibration_seq_len: 1024
       calibration_batch_size: 4
       calibration_seed: 1234
-    - label: palu_cal_cr12
+
+  # H2 (hybrids only: Falcon-H1, Qwen3.5): memory accounting at 512 and 2048 tokens for
+  # every configuration at 4x nominal. FIDELITY only (no BEHAVIOR / SYSTEM), so each job
+  # takes about a minute. Byte counts do not depend on the text, so one seed suffices.
+  h2_memory:
+    - label: identity_baseline
+      name: identity
+    - label: tq_full_b4
+      name: turboquant
+      stage: full
+      bitwidth: 4
+    - label: snapkv_x4
+      name: snapkv
+      window_size: 32
+      kernel_size: 5
+      per_context: {max_capacity_prompt: 0.25}
+    - label: rocketkv_x4
+      name: rocketkv
+      window_size: 32
+      per_context: {token_budget: 0.25, hsa_budget: 0.125}
+    - label: palu_cal_cr25
       name: palu
-      compression_rate: 0.125
+      compression_rate: 0.25
       group_size: 1
       calibration: wikitext2
       calibration_samples: 256
       calibration_seq_len: 1024
       calibration_batch_size: 4
       calibration_seed: 1234
+
+  # H6 (every architecture): decode speed only, the grid's configurations at 512 and 2048
+  # tokens, median of 5 throughput repeats (frozen rule), SYSTEM only.
+  h6_speed: *grid_configs
 
 preset_options:
   taxonomy_smoke:
@@ -260,11 +271,11 @@ preset_options:
     run_instruction_following: true
     generated_tokens: 64
   # Seeds 0-7: the pilot's 8-seed rule triggered (reframe doc §5.2, pilot outcome).
-  # Contexts: 4096 is deferred for compute (2026-11-29); add it with --context-lengths.
-  # Retrieval: the RULER-style suite (R14, medium scale: 3 tasks x 3 depths x 2 trials) replaces
-  # the synthetic one-sentence needle at about the same cost (18 vs 20 generations per job).
+  # Context 2048 only (amendment (c)): 512 is below the hybrid crossover and Gemma3's window,
+  # and 4096 is future work. Retrieval: the RULER-style suite (R14, medium scale: 3 tasks x
+  # 3 depths x 2 trials) replaces the synthetic one-sentence needle at about the same cost.
   c2_grid:
-    context_lengths: [512, 2048]
+    context_lengths: [2048]
     seeds: [0, 1, 2, 3, 4, 5, 6, 7]
     run_reasoning: false
     run_kernel_cost: true
@@ -273,3 +284,20 @@ preset_options:
     run_ruler: true
     run_instruction_following: true
     generated_tokens: 64
+  h2_memory:
+    context_lengths: [512, 2048]
+    seeds: [0]
+    run_behavior: false
+    run_system: false
+    stem_tag: h2mem
+  h6_speed:
+    context_lengths: [512, 2048]
+    seeds: [0]
+    run_fidelity: false
+    run_behavior: false
+    run_system: true
+    run_kernel_cost: false
+    run_memory_bandwidth: false
+    throughput_repeats: 5
+    generated_tokens: 64
+    stem_tag: h6speed

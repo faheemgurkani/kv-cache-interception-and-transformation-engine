@@ -78,24 +78,47 @@ def evaluate_fidelity(
 ) -> FidelityMetrics:
     """Run the FIDELITY dimension with a single forward pass to limit GPU memory."""
     eval_config = load_eval_config()
-    outputs = model_layer.model(
-        input_ids.to(model_layer.device),
-        use_cache=True,
-        output_hidden_states=True,
-        return_dict=True,
-    )
+    native_mla = getattr(model_layer, "mla_cache", None) == "native"
+    if native_mla:
+        # Native MLA (E4): the reference forward caches c_kv / k_pe, so FIDELITY compresses
+        # the same tensors the engine stores. Restored to HF attention right after.
+        from framework.attention_patches import ensure_vanilla_attention
+        from framework.mla_native import check_native_supported, enable_mla_native
+
+        check_native_supported(compressor)
+        ensure_vanilla_attention(model_layer.model)
+        enable_mla_native(model_layer.model, None)
+    try:
+        outputs = model_layer.model(
+            input_ids.to(model_layer.device),
+            use_cache=True,
+            output_hidden_states=True,
+            return_dict=True,
+        )
+    finally:
+        if native_mla:
+            ensure_vanilla_attention(model_layer.model)
     past_key_values = outputs.past_key_values
     if past_key_values is None:
         raise RuntimeError("Model did not return past_key_values.")
 
+    reconstructed = None
+    if getattr(compressor, "name", None) == "palu":
+        # Calibrated Palu as the engine runs it, not a post-hoc SVD of the cache (R13 / H4).
+        from framework.palu_online import palu_fidelity_reconstruction
+
+        reconstructed = palu_fidelity_reconstruction(model_layer, compressor, outputs, past_key_values)
+
     score_tokens = attention_fidelity_window(eval_config, int(input_ids.size(1)))
-    representation = evaluate_representation(past_key_values, compressor)
+    representation = evaluate_representation(past_key_values, compressor, reconstructed=reconstructed)
     attention = evaluate_attention_fidelity(
         model_layer,
         input_ids,
         compressor,
         outputs=outputs,
         score_tokens=score_tokens,
+        reconstructed=reconstructed,
+        native_mla=native_mla,
     )
     memory = evaluate_memory_from_cache(
         model_layer,
@@ -115,7 +138,7 @@ def evaluate_fidelity(
             outputs.hidden_states = None
         except Exception:  # noqa: BLE001
             pass
-    del outputs, past_key_values
+    del outputs, past_key_values, reconstructed
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     if hasattr(compressor, "reset_state"):

@@ -28,11 +28,19 @@ def _resolve_load_dtype(
     config = AutoConfig.from_pretrained(model_path)
     cfg_dtype = getattr(config, "torch_dtype", None)
     if cfg_dtype is None:
+        # Multimodal wrappers (Qwen3.5) keep the checkpoint dtype on the text config only.
+        text_config = getattr(config, "text_config", None)
+        cfg_dtype = getattr(text_config, "dtype", None) or getattr(text_config, "torch_dtype", None)
+    if cfg_dtype is None:
         return torch.float16
     if isinstance(cfg_dtype, str):
         cfg_dtype = getattr(torch, cfg_dtype, torch.float16)
     if cfg_dtype == torch.bfloat16 and device.type == "cpu":
         return torch.float32
+    if cfg_dtype == torch.float32 and device.type != "cpu":
+        # OLMo2-1B ships fp32 weights; every other grid model runs in its bf16 checkpoint
+        # dtype on the GPU, so one precision is shared across architectures (2026-11-29).
+        return torch.bfloat16
     if resolve_model_type(config) == "gemma3_text" and cfg_dtype == torch.float16:
         return torch.bfloat16
     return cfg_dtype
@@ -47,6 +55,7 @@ class ModelLayer:
         device: torch.device | None = None,
         torch_dtype: torch.dtype | str = torch.float16,
         attn_implementation: str = "eager",
+        mla_cache: str | None = None,
     ) -> None:
         config = load_model_config()
         self.model_path = Path(model_path or PROJECT_ROOT / config["local_path"])
@@ -62,6 +71,14 @@ class ModelLayer:
         ).to(self.device)
         self.model.config.use_cache = True
         self.model.eval()
+        # MLA cache representation (E4): "expanded" (HF default) or "native" latent.
+        import os
+
+        from framework.mla_native import set_mla_cache_mode
+
+        self.mla_cache = mla_cache or os.environ.get("KV_MLA_CACHE") or None
+        if self.mla_cache:
+            set_mla_cache_mode(self.model, self.mla_cache)
 
     @property
     def config(self):
@@ -105,6 +122,10 @@ class ModelLayer:
     def make_kv_engine(self, compressor):
         from framework.kv_engine import KVCacheEngine
 
+        if self.mla_cache == "native":
+            from framework.mla_native import check_native_supported
+
+            check_native_supported(compressor)
         if getattr(compressor, "name", "") == "palu":
             from framework.palu_online import prepare_palu
 

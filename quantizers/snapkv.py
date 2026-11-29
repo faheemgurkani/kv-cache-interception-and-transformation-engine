@@ -114,9 +114,12 @@ def snap_kv(
     _, indices = pool_vote.topk(num_keep, dim=-1)
     indices = indices.sort(dim=-1).values
 
-    gather_idx = indices.unsqueeze(-1).expand(-1, -1, -1, key_states.shape[-1])
-    k_past = key_states[..., :prefix_len, :].gather(dim=2, index=gather_idx)
-    v_past = value_states[..., :prefix_len, :].gather(dim=2, index=gather_idx)
+    # K and V head dims differ on MLA's expanded cache (TinyDeepSeek: 64 vs 32), so each
+    # gets its own index width (audit B16, 2026-11-29).
+    key_idx = indices.unsqueeze(-1).expand(-1, -1, -1, key_states.shape[-1])
+    value_idx = indices.unsqueeze(-1).expand(-1, -1, -1, value_states.shape[-1])
+    k_past = key_states[..., :prefix_len, :].gather(dim=2, index=key_idx)
+    v_past = value_states[..., :prefix_len, :].gather(dim=2, index=value_idx)
     k_obs = key_states[..., -window_size:, :]
     v_obs = value_states[..., -window_size:, :]
     return torch.cat([k_past, k_obs], dim=2), torch.cat([v_past, v_obs], dim=2)

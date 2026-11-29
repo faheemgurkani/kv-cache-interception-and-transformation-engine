@@ -122,8 +122,13 @@ def pairwise_rank_agreement(
     family_confidence: float = H1_FROZEN["family_confidence"],
     block_len: int = H1_FROZEN["block_len"],
     seed: int = 0,
+    extra_comparisons: int = 1,
 ) -> list[PairAgreement]:
-    """Rank agreement for every architecture pair with Bonferroni-adjusted bootstrap CIs."""
+    """Rank agreement for every architecture pair with Bonferroni-adjusted bootstrap CIs.
+
+    ``extra_comparisons`` multiplies the Bonferroni family (H1: pairs x context lengths, when
+    each context length is analysed in its own call).
+    """
     missing = [(a, c) for a in archs for c in compressors if not cells.get((a, c))]
     if missing:
         raise ValueError(f"cells without data: {missing}")
@@ -131,7 +136,7 @@ def pairwise_rank_agreement(
         raise ValueError("need at least 3 compressors for a rank statistic")
 
     pairs = list(combinations(archs, 2))
-    alpha = (1.0 - family_confidence) / max(1, len(pairs))
+    alpha = (1.0 - family_confidence) / max(1, len(pairs) * max(1, int(extra_comparisons)))
     lo_q, hi_q = 100 * alpha / 2, 100 * (1 - alpha / 2)
 
     arrays = {key: [np.asarray(u, dtype=float) for u in cells[key]] for key in cells}

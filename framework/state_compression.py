@@ -56,6 +56,9 @@ def compressed_attention_layers(states: list[CompressedLayerState]) -> list[Comp
     """Extract attention payloads for legacy KV-only accounting paths."""
     layers: list[CompressedKV] = []
     for item in states:
+        if item.attention is None and item.recurrent is not None:
+            # Gated-DeltaNet layer of an interleaved hybrid (Qwen3.5): state only, no K/V.
+            continue
         if item.attention is None:
             raise RuntimeError(
                 f"Layer {item.layer_idx} has no compressible attention state; "

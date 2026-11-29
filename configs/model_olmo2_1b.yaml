@@ -1,4 +1,5 @@
 model_name: allenai/OLMo-2-0425-1B
+revision: a1847dff35000b4271fa70afc5db10fd29fedbdf  # pinned HF commit; local weights verified by sha256 (2026-11-29)
 local_path: models/olmo2_1b
 
 context_lengths:

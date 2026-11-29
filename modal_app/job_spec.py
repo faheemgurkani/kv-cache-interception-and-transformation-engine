@@ -12,6 +12,10 @@ from modal_app.settings import project_root
 
 SWEEPS_CONFIG_PATH = project_root() / "configs" / "modal_sweeps.yaml"
 PRESET_ORDER = ("baseline", "turboquant", "qjl", "rocketkv")
+NATIVE_MLA_UNSUPPORTED = ("qjl", "palu")
+MLA_UNSUPPORTED = ("palu",)  # on either MLA cache
+# Preset keys that are not eval flags: default grid axes used when the CLI passes none.
+PRESET_AXIS_KEYS = ("context_lengths", "seeds")
 JOB_OPTION_KEYS = (
     "run_reasoning",
     "run_kernel_cost",
@@ -19,6 +23,7 @@ JOB_OPTION_KEYS = (
     "generated_tokens",
     "run_retrieval",
     "run_instruction_following",
+    "run_ruler",
 )
 
 
@@ -38,9 +43,12 @@ class EvalJobSpec:
     generated_tokens: int | None = None
     run_retrieval: bool = True
     run_instruction_following: bool = True
+    run_ruler: bool = False
     # Evaluation seed (context start document, synthetic-task RNG, compressor RNG via
     # compressors.registry.seeded_compressor_kwargs). None = legacy single-seed job (0).
     eval_seed: int | None = None
+    # MLA models only (E4): "native" runs the engine on the native latent cache.
+    mla_cache: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -62,6 +70,8 @@ class EvalJobSpec:
     @property
     def result_stem(self) -> str:
         stem = self._config_stem()
+        if self.mla_cache == "native":
+            stem = f"{stem}_mlanative"
         return stem if self.eval_seed is None else f"{stem}_s{int(self.eval_seed)}"
 
     def _config_stem(self) -> str:
@@ -138,7 +148,26 @@ def get_preset_options(preset: str = "turboquant") -> dict[str, Any]:
     """Per-preset eval flags (reasoning, kernel-cost, generated_tokens, …)."""
     raw = load_sweeps_config().get("preset_options") or {}
     options = dict(raw.get(preset) or {})
-    return options
+    return {key: value for key, value in options.items() if key not in PRESET_AXIS_KEYS}
+
+
+def get_preset_axes(preset: str) -> dict[str, list[int]]:
+    """Default ``context_lengths`` / ``seeds`` a preset declares (R11 grid, 2026-11-29)."""
+    raw = (load_sweeps_config().get("preset_options") or {}).get(preset) or {}
+    return {key: [int(v) for v in raw[key]] for key in PRESET_AXIS_KEYS if raw.get(key)}
+
+
+def resolve_per_context(params: dict[str, Any], context_length: int) -> dict[str, Any]:
+    """Turn ``per_context: {param: fraction}`` into integer token budgets for one context.
+
+    Matched nominal budgets (frozen design §5.1) keep L/2, L/4, L/8 tokens for eviction
+    methods, so the absolute budget depends on the job's context length L.
+    """
+    out = dict(params)
+    fractions = out.pop("per_context", None) or {}
+    for key, fraction in fractions.items():
+        out[key] = max(1, int(round(float(fraction) * int(context_length))))
+    return out
 
 
 def turboquant_sweep_configs() -> list[tuple[str, dict]]:
@@ -159,7 +188,11 @@ def build_sweep_jobs(
     skip_perplexity: bool = False,
     skip_throughput: bool = False,
     seeds: list[int] | None = None,
+    mla_cache: str | None = None,
+    model_family: str | None = None,
 ) -> list[EvalJobSpec]:
+    """Expand a preset into jobs. ``model_family="mla"`` skips Palu (no k_proj/v_proj to
+    factorize); ``mla_cache="native"`` also skips QJL (framework/mla_native.py)."""
     lengths = context_lengths or default_context_lengths()
     sweep_configs = get_sweep_configs(preset)
     options = get_preset_options(preset)
@@ -169,7 +202,11 @@ def build_sweep_jobs(
         for label, cfg in sweep_configs:
             if labels and label not in labels:
                 continue
-            params = dict(cfg)
+            if mla_cache == "native" and cfg.get("name") in NATIVE_MLA_UNSUPPORTED:
+                continue  # not defined on the native latent (framework/mla_native.py)
+            if model_family == "mla" and cfg.get("name") in MLA_UNSUPPORTED:
+                continue
+            params = resolve_per_context(dict(cfg), ctx)
             name = params.pop("name")
             bitwidth = params.pop("bitwidth", None)
             stage = params.pop("stage", None)
@@ -191,7 +228,9 @@ def build_sweep_jobs(
                     generated_tokens=job_opts.get("generated_tokens"),
                     run_retrieval=bool(job_opts.get("run_retrieval", True)),
                     run_instruction_following=bool(job_opts.get("run_instruction_following", True)),
+                    run_ruler=bool(job_opts.get("run_ruler", False)),
                     eval_seed=seed,
+                    mla_cache=mla_cache,
                 )
             )
     return jobs

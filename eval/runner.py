@@ -160,6 +160,7 @@ class EvaluationRunner:
         run_retrieval: bool = True,
         run_reasoning: bool = False,
         run_instruction_following: bool = True,
+        run_ruler: bool = False,
         # SYSTEM
         run_system: bool = True,
         run_throughput: bool = True,
@@ -241,6 +242,7 @@ class EvaluationRunner:
                 run_retrieval=run_retrieval,
                 run_reasoning=run_reasoning,
                 run_instruction_following=run_instruction_following,
+                run_ruler=run_ruler,
                 include_baseline=include_baselines,
                 perplexity_stride=stride,
                 context_length=context_length,
@@ -257,6 +259,7 @@ class EvaluationRunner:
                 path = self.model_layer.model_path
                 device = self.model_layer.device
                 dtype = self.model_layer.torch_dtype
+                mla_cache = getattr(self.model_layer, "mla_cache", None)
                 try:
                     self.model_layer.model.to("cpu")
                 except Exception:  # noqa: BLE001
@@ -264,7 +267,7 @@ class EvaluationRunner:
                 del self.model_layer
                 gc.collect()
                 torch.cuda.empty_cache()
-                self.model_layer = ModelLayer(model_path=path, device=device, torch_dtype=dtype)
+                self.model_layer = ModelLayer(model_path=path, device=device, torch_dtype=dtype, mla_cache=mla_cache)
                 if hasattr(self.compressor, "reset_state"):
                     self.compressor.reset_state()
             elif torch.cuda.is_available():

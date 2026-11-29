@@ -10,17 +10,41 @@ if TYPE_CHECKING:
     from compressors.base import CompressedKV, KVCompressor
 
 
-def iter_layer_kv(past_key_values):
+def iter_attention_kv(past_key_values):
+    """Yield ``(model_layer_idx, key, value)`` for every cache layer that stores K/V.
+
+    Hybrids such as Qwen3.5 interleave Gated-DeltaNet layers, whose cache entry holds only
+    conv/recurrent state (no ``keys``), with full-attention layers. Those layers are skipped
+    here and keep their state untouched; the index is the model layer index, so per-layer
+    compressor state (Palu factors, QJL sketches, RocketKV selections) stays aligned with
+    the model (2026-11-29). For every other model this is ``enumerate`` over all layers.
+    """
     if hasattr(past_key_values, "layers"):
-        for layer in past_key_values.layers:
-            yield layer.keys, layer.values
+        for layer_idx, layer in enumerate(past_key_values.layers):
+            keys = getattr(layer, "keys", None)
+            if isinstance(keys, torch.Tensor):
+                yield layer_idx, keys, layer.values
         return
     if hasattr(past_key_values, "key_cache"):
-        for key, value in zip(past_key_values.key_cache, past_key_values.value_cache, strict=True):
-            yield key, value
+        for layer_idx, (key, value) in enumerate(
+            zip(past_key_values.key_cache, past_key_values.value_cache, strict=True)
+        ):
+            yield layer_idx, key, value
         return
-    for layer in past_key_values:
-        yield layer[0], layer[1]
+    for layer_idx, layer in enumerate(past_key_values):
+        yield layer_idx, layer[0], layer[1]
+
+
+def iter_layer_kv(past_key_values):
+    """Yield ``(key, value)`` for every K/V-bearing layer (see :func:`iter_attention_kv`)."""
+    for _layer_idx, key, value in iter_attention_kv(past_key_values):
+        yield key, value
+
+
+def compressed_layer_index(compressed, position: int) -> int:
+    """Model layer index of a compressed layer (falls back to its list position)."""
+    layer = getattr(compressed, "layer", None)
+    return int(layer) if layer is not None else int(position)
 
 
 def extract_layer_kv(past_key_values, layer_idx: int = 0) -> tuple[torch.Tensor, torch.Tensor]:
@@ -124,8 +148,10 @@ def apply_compressor(
     compressor: KVCompressor,
 ) -> list[CompressedKV]:
     compressed_layers: list[CompressedKV] = []
-    for layer_idx, (key, value) in enumerate(iter_layer_kv(past_key_values)):
-        compressed_layers.append(compressor.compress(key, value, layer=layer_idx))
+    for layer_idx, key, value in iter_attention_kv(past_key_values):
+        compressed = compressor.compress(key, value, layer=layer_idx)
+        compressed.layer = layer_idx
+        compressed_layers.append(compressed)
     return compressed_layers
 
 
@@ -228,16 +254,22 @@ def trim_compressed_cache(
 def merge_decompressed_kv_into_cache(
     template_cache,
     layer_pairs: list[tuple[torch.Tensor, torch.Tensor]],
+    layer_indices: list[int] | None = None,
 ) -> object:
-    """Replace attention K/V in *template_cache*; preserve recurrent/Mamba state (§22)."""
+    """Replace attention K/V in *template_cache*; preserve recurrent/Mamba state (§22).
+
+    ``layer_indices`` gives each pair's model layer (attention-only layers of a GDN hybrid);
+    by default pairs map onto layers in order.
+    """
+    indices = list(layer_indices) if layer_indices is not None else list(range(len(layer_pairs)))
     if hasattr(template_cache, "layers"):
-        for layer_idx, (key, value) in enumerate(layer_pairs):
+        for layer_idx, (key, value) in zip(indices, layer_pairs, strict=True):
             layer = template_cache.layers[layer_idx]
             layer.keys = key
             layer.values = value
         return template_cache
     if hasattr(template_cache, "key_cache"):
-        for layer_idx, (key, value) in enumerate(layer_pairs):
+        for layer_idx, (key, value) in zip(indices, layer_pairs, strict=True):
             template_cache.key_cache[layer_idx] = key
             template_cache.value_cache[layer_idx] = value
         return template_cache
@@ -296,15 +328,17 @@ def decompress_to_legacy_cache(
     from framework.state_interface import hybrid_layer_detected
 
     layer_pairs = []
-    for item in compressed_layers:
+    layer_indices = []
+    for position, item in enumerate(compressed_layers):
         key, value = decompress_compressed_layer(item, compressor, memo=memo)
         if device is not None:
             key = key.to(device)
             value = value.to(device)
         layer_pairs.append((key, value))
+        layer_indices.append(compressed_layer_index(item, position))
 
     if template_cache is not None and hybrid_layer_detected(template_cache):
-        return merge_decompressed_kv_into_cache(template_cache, layer_pairs)
+        return merge_decompressed_kv_into_cache(template_cache, layer_pairs, layer_indices)
 
     try:
         from transformers.cache_utils import DynamicCache
@@ -313,7 +347,7 @@ def decompress_to_legacy_cache(
         # DynamicSlidingWindowLayer. Avoid ddp_cache_data=... — that path can
         # torch.cat onto layer buffers and spike GPU memory.
         cache = DynamicCache(config=model_config)
-        for layer_idx, (key_states, value_states) in enumerate(layer_pairs):
+        for layer_idx, (key_states, value_states) in zip(layer_indices, layer_pairs, strict=True):
             cache.update(key_states, value_states, layer_idx)
         if logical_seq_len is not None:
             for layer in getattr(cache, "layers", []):

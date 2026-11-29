@@ -50,6 +50,7 @@ def main() -> None:
     parser.add_argument("--skip-fidelity", action="store_true", help="Skip FIDELITY (representation/memory/attention).")
     parser.add_argument("--skip-throughput", action="store_true", help="Skip SYSTEM/latency_throughput.")
     parser.add_argument("--reasoning", action="store_true", help="Run BEHAVIOR/reasoning (synthetic arithmetic).")
+    parser.add_argument("--ruler", action="store_true", help="Run BEHAVIOR/ruler (RULER-style NIAH, medium scale).")
     parser.add_argument("--peak-memory", action="store_true", help="Run SYSTEM/vram (peak CUDA memory).")
     parser.add_argument("--memory-bandwidth", action="store_true", help="Run SYSTEM/memory_bandwidth.")
     parser.add_argument("--kernel-cost", action="store_true", help="Run SYSTEM/kernel_cost (compress/decompress time).")
@@ -82,8 +83,18 @@ def main() -> None:
         default=0,
         help="Evaluation seed: context start document, synthetic-task RNG and (TurboQuant/QJL) compressor RNG.",
     )
+    parser.add_argument(
+        "--mla-cache",
+        choices=("expanded", "native"),
+        default=None,
+        help="MLA models only: run on HF's expanded K/V (default) or the native latent cache (E4).",
+    )
     parser.add_argument("--output", default="eval_results", help="Output filename stem.")
     args = parser.parse_args()
+    if args.mla_cache:
+        import os
+
+        os.environ["KV_MLA_CACHE"] = args.mla_cache
 
     kwargs = {}
     if args.bitwidth is not None:
@@ -110,6 +121,7 @@ def main() -> None:
         "run_perplexity": not args.skip_perplexity,
         "run_retrieval": not args.skip_retrieval,
         "run_reasoning": args.reasoning,
+        "run_ruler": args.ruler,
         "run_instruction_following": not args.skip_instruction_following,
         "run_throughput": not args.skip_throughput,
         "run_peak_memory": args.peak_memory,

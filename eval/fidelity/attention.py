@@ -9,7 +9,7 @@ import torch
 import torch.nn.functional as F
 
 from compressors.base import KVCompressor
-from framework.kv_cache import iter_layer_kv
+from framework.kv_cache import iter_attention_kv
 from framework.model import ModelLayer
 
 
@@ -149,6 +149,8 @@ def evaluate_attention_fidelity(
     compressor: KVCompressor,
     outputs=None,
     score_tokens: int = 512,
+    reconstructed: dict | None = None,
+    native_mla: bool = False,
 ) -> AttentionMetrics:
     """
     Offline inner-product preservation: compare QK^T before and after K compression.
@@ -185,7 +187,22 @@ def evaluate_attention_fidelity(
     output_layers = 0
     layers = 0
 
-    for layer_idx, (key, value) in enumerate(iter_layer_kv(outputs.past_key_values)):
+    for layer_idx, key, value in iter_attention_kv(outputs.past_key_values):
+        recon: tuple[torch.Tensor, torch.Tensor] | None = None
+        if reconstructed is not None:
+            recon = reconstructed[layer_idx]
+        if native_mla:
+            # Cache holds c_kv / k_pe (E4). Scores need per-head keys: expand both the stored
+            # latents and their compressed round trip through kv_b_proj.
+            from framework.mla_native import expand_mla_latent
+
+            attn_mod = model.model.layers[layer_idx].self_attn
+            stored_key, stored_value = key, value
+            key, value = expand_mla_latent(attn_mod, stored_key, stored_value)
+            if not hasattr(compressor, "attention_fidelity"):
+                latent_hat = compressor.decompress_kv(compressor.compress_kv(stored_key, layer=layer_idx, mode="key"), mode="key")
+                kpe_hat = compressor.decompress_kv(compressor.compress_kv(stored_value, layer=layer_idx, mode="value"), mode="value")
+                recon = expand_mla_latent(attn_mod, latent_hat.to(key.device), kpe_hat.to(key.device))
         query = _compute_layer_queries(
             model_layer,
             layer_idx,
@@ -199,7 +216,15 @@ def evaluate_attention_fidelity(
         scores_quant = None
         layer_value_hat = None
 
-        if hasattr(compressor, "attention_fidelity"):
+        if recon is not None:
+            # Calibrated Palu (online reconstruction) or native MLA (expanded round trip).
+            key_hat_exp = expand_kv_heads(recon[0].to(device=query.device), num_q_heads, num_kv_heads)
+            if score_tokens > 0 and key_hat_exp.shape[-2] > score_tokens:
+                key_hat_exp = key_hat_exp[..., -score_tokens:, :]
+            scores_quant = attention_scores(query, key_hat_exp, score_head_dim)
+            mse, rmse, cosine, layer_max = _score_distortion(scores_fp, scores_quant)
+            layer_value_hat = recon[1]
+        elif hasattr(compressor, "attention_fidelity"):
             # Distortion-only hook: no raw quantized score tensor is returned, so
             # output_rmse / distribution_kl_divergence can't be computed for this layer.
             mse, rmse, cosine, layer_max = compressor.attention_fidelity(
@@ -212,18 +237,10 @@ def evaluate_attention_fidelity(
                 layer=layer_idx,
             )
         elif getattr(compressor, "name", None) == "palu":
-            # Palu's per-tensor compress_kv is a pass-through (low-rank needs the whole
-            # sequence), so the generic branch measured an identity transform and reported
-            # perfect fidelity (audit B5). Use the real whole-layer round trip instead,
-            # the same path the representation metric uses.
-            layer_key_hat, layer_value_hat = compressor.decompress(
-                compressor.compress(key, value, layer=layer_idx)
-            )
-            key_hat_exp = expand_kv_heads(layer_key_hat.to(device=query.device), num_q_heads, num_kv_heads)
-            if score_tokens > 0 and key_hat_exp.shape[-2] > score_tokens:
-                key_hat_exp = key_hat_exp[..., -score_tokens:, :]
-            scores_quant = attention_scores(query, key_hat_exp, score_head_dim)
-            mse, rmse, cosine, layer_max = _score_distortion(scores_fp, scores_quant)
+            # Palu's per-tensor compress_kv is a pass-through, so the generic branch would
+            # measure an identity transform (audit B5); evaluate_fidelity always passes the
+            # online reconstruction for Palu (2026-11-29).
+            raise RuntimeError("Palu attention fidelity needs the online reconstruction (reconstructed=...)")
         elif hasattr(compressor, "estimate_attention_scores"):
             key_payload = compressor.compress_kv(key, layer=layer_idx, mode="key")
             scores_quant = compressor.estimate_attention_scores(query, key_payload, score_head_dim)

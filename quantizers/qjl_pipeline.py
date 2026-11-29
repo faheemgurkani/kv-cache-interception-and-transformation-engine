@@ -53,6 +53,7 @@ class QJLPipeline:
         self.seed = seed
         self.proj_dim = proj_dim
         self._projections: dict[tuple[int, str], torch.Tensor] = {}
+        self.reset_sketch_cache()
 
     def _get_projection(self, head_dim: int, device: torch.device) -> torch.Tensor:
         cache_key = (head_dim, str(device))
@@ -170,12 +171,69 @@ class QJLPipeline:
         norms = payload.vector_norm.to(device).squeeze(-1)
         return self._estimate_from_signs(query, kt, norms, proj, payload.original_shape[1])
 
+    def reset_sketch_cache(self) -> None:
+        self._sketch_cache: dict[object, tuple[list, dict, torch.Tensor, torch.Tensor]] = {}
+
+    def _stacked_sketches(
+        self,
+        payloads: list[QJLTensorPayload],
+        device: torch.device,
+        dtype: torch.dtype,
+        cache_key: object | None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Concatenate the payloads' sign bits and norms on ``device``.
+
+        With ``cache_key`` (the decode layer), the stacked tensors of the previous call are
+        reused for every payload object they already hold, so each step moves only the new
+        tokens to the device instead of re-copying the whole cache from host memory
+        (2026-11-29). Matching is by object identity, so a payload evicted from the front of
+        a sliding window or replaced by the engine's own copy is simply restacked; values are
+        unchanged either way.
+        """
+
+        def stack(items: list[QJLTensorPayload]) -> tuple[torch.Tensor, torch.Tensor]:
+            signs = torch.cat([item.sign_bits.to(device).to(dtype) for item in items], dim=2)
+            norms = torch.cat([item.vector_norm.to(device) for item in items], dim=2)
+            return signs, norms
+
+        if cache_key is None:
+            return stack(payloads)
+        cache = getattr(self, "_sketch_cache", None)
+        if cache is None:
+            self.reset_sketch_cache()
+            cache = self._sketch_cache
+        hit = cache.get(cache_key)
+        reused = 0
+        start = 0
+        if hit is not None:
+            items, index_of, signs_c, norms_c = hit
+            start = index_of.get(id(payloads[0]), -1)
+            if start >= 0 and items[start] is payloads[0] and signs_c.device == device and signs_c.dtype == dtype:
+                limit = min(len(items) - start, len(payloads))
+                while reused < limit and items[start + reused] is payloads[reused]:
+                    reused += 1
+        if reused:
+            signs_parts = [signs_c[:, :, start : start + reused]]
+            norms_parts = [norms_c[:, :, start : start + reused]]
+            if reused < len(payloads):
+                tail_s, tail_n = stack(payloads[reused:])
+                signs_parts.append(tail_s)
+                norms_parts.append(tail_n)
+            signs = torch.cat(signs_parts, dim=2) if len(signs_parts) > 1 else signs_parts[0]
+            norms = torch.cat(norms_parts, dim=2) if len(norms_parts) > 1 else norms_parts[0]
+        else:
+            signs, norms = stack(payloads)
+        items = list(payloads)
+        cache[cache_key] = (items, {id(item): i for i, item in enumerate(items)}, signs, norms)
+        return signs, norms
+
     def estimate_attention_scores(
         self,
         query: torch.Tensor,
         payloads: list[QJLTensorPayload] | QJLTensorPayload,
         head_dim: int,
         num_q_heads: int | None = None,
+        cache_key: object | None = None,
     ) -> torch.Tensor:
         """Estimate QK^T / sqrt(d) from compressed key payloads."""
         if isinstance(payloads, list):
@@ -192,14 +250,8 @@ class QJLPipeline:
             device = query.device
             first = payloads[0]
             proj = self._get_projection(first.head_dim, device)[: first.proj_dim]
-            sign_bits = torch.cat(
-                [item.sign_bits.to(device).to(proj.dtype) for item in payloads],
-                dim=2,
-            )
-            norms = torch.cat(
-                [item.vector_norm.to(device) for item in payloads],
-                dim=2,
-            ).squeeze(-1)
+            sign_bits, norms = self._stacked_sketches(payloads, device, proj.dtype, cache_key)
+            norms = norms.squeeze(-1)
             scores = self._estimate_from_signs(
                 query,
                 sign_bits,

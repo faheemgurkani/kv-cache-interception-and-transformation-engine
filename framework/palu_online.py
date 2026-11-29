@@ -41,7 +41,7 @@ def _install(module: torch.nn.Module, a: torch.Tensor, b: torch.Tensor) -> None:
 def remove_lowrank_projections(model) -> None:
     """Restore the dense ``k_proj`` / ``v_proj`` forwards (no-op when none installed)."""
     try:
-        attns = list(_iter_self_attn_modules(model))
+        attns = [attn for _idx, attn in _iter_self_attn_modules(model)]
     except AttributeError:
         return
     for attn in attns:
@@ -56,7 +56,7 @@ def enable_palu_online(model, compressor: PaluCompressor) -> None:
     """Bind G-LRD factors (once) and run K/V projections through them."""
     compressor.bind_model(model)
     remove_lowrank_projections(model)
-    for layer_idx, attn in enumerate(_iter_self_attn_modules(model)):
+    for layer_idx, attn in _iter_self_attn_modules(model):
         factors = compressor.layer_factors(layer_idx)
         if factors is None:
             raise RuntimeError(f"Palu has no factors for layer {layer_idx}")
@@ -72,6 +72,10 @@ def prepare_palu(model_layer, compressor: PaluCompressor) -> None:
     Calibration windows come from the WikiText-2 train split, so they never overlap the
     test-split contexts BEHAVIOR scores.
     """
+    from framework.mla_native import NATIVE_UNSUPPORTED, is_mla_model
+
+    if is_mla_model(model_layer.model):
+        raise NotImplementedError(f"palu is not defined on MLA: {NATIVE_UNSUPPORTED['palu']}")
     if getattr(compressor, "needs_calibration", False):
         from data.loader import build_calibration_ids
 
@@ -83,3 +87,48 @@ def prepare_palu(model_layer, compressor: PaluCompressor) -> None:
         )
         compressor.calibrate(model_layer.model, ids)
     compressor.bind_model(model_layer.model)
+
+
+@torch.no_grad()
+def palu_fidelity_reconstruction(model_layer, compressor: PaluCompressor, outputs, past_key_values) -> dict:
+    """Per-layer ``(K_hat, V_hat)`` exactly as the online Palu path would store them.
+
+    FIDELITY used to score a post-hoc truncated SVD of the cached K/V, which is neither
+    calibrated nor what the engine runs (reframe doc, implementation disclosure). Here each
+    layer's attention input from the reference forward (``outputs.hidden_states``) goes
+    through the factorized ``k_proj`` / ``v_proj``, then the model's own k-norm, key scaling
+    and RoPE (``project_attention_states``), so the reconstruction differs from the cached
+    K/V only by Palu's low-rank error, measured on identical inputs (2026-11-29).
+    """
+    from framework.attention_patches import decoder_layers
+    from framework.kv_cache import iter_attention_kv
+    from framework.model_adapter import load_attention_ops, pre_attention_hidden, project_attention_states
+    from framework.rope import build_rope_context
+
+    model = model_layer.model
+    config = model_layer.config
+    hidden_states = outputs.hidden_states
+    if hidden_states is None:
+        raise RuntimeError("Palu FIDELITY needs output_hidden_states=True on the reference forward")
+    ops = load_attention_ops(config)
+    seq_len = hidden_states[0].shape[1]
+    position_ids = torch.arange(seq_len, device=hidden_states[0].device).unsqueeze(0)
+    rope = build_rope_context(model, hidden_states[0], position_ids, config=config)
+    stored = {idx: key.shape[2] for idx, key, _value in iter_attention_kv(past_key_values)}
+    layers = decoder_layers(model)
+    enable_palu_online(model, compressor)
+    try:
+        out: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
+        for layer_idx, attn in _iter_self_attn_modules(model):
+            normed = pre_attention_hidden(layers[layer_idx], hidden_states[layer_idx], ops)
+            cos, sin = rope.get_rope(layer_idx)
+            _query, key_hat, value_hat = project_attention_states(attn, normed, ops, cos, sin, config=config)
+            if hasattr(attn, "_kvbench_output_gate"):
+                attn._kvbench_output_gate = None
+            keep = stored.get(layer_idx, key_hat.shape[2])  # sliding layers cache the last window only
+            out[layer_idx] = (key_hat[:, :, -keep:, :], value_hat[:, :, -keep:, :])
+        return out
+    finally:
+        remove_lowrank_projections(model)
+        if hasattr(model, "_palu_online_enabled"):
+            delattr(model, "_palu_online_enabled")

@@ -138,6 +138,26 @@ CAPABILITIES_BY_MODEL_TYPE: dict[str, ModelCapabilities] = {
             "attention K/V and Mamba recurrent/conv state; compression targets K/V only."
         ),
     ),
+    # Qwen3.5 (E3, 2026-11-29): 3 Gated-DeltaNet layers per full-attention layer. Only the
+    # full-attention layers hold K/V; GDN conv + recurrent state passes through untouched.
+    "qwen3_5_text": ModelCapabilities(
+        model_type="qwen3_5_text",
+        attention_family="gqa",
+        kv_layout="hybrid_visible",
+        qk_norm_layout="per_head",
+        rope_mode="global",
+        has_recurrent_state=True,
+        native_latent_cache=False,
+        per_layer_attention_type=False,
+        state_type=StateType.HYBRID,
+        adapter_registered=True,
+        state_semantics_complete=True,
+        expanded_kv_disclosure=(
+            "Interleaved hybrid: Gated-DeltaNet layers (conv + recurrent state, no K/V) "
+            "alternate 3:1 with gated full-attention layers (GQA, partial RoPE). Memory "
+            "accounting counts attention K/V and GDN state; compression targets K/V only."
+        ),
+    ),
 }
 
 

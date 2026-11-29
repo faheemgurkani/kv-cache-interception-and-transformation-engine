@@ -29,12 +29,24 @@ REPORT_FILE = MODELS_DIR / "ARCHITECTURE_REPORT.md"
 
 # (hf_repo_id, local_dirname, architecture_family)
 CANDIDATES = [
-    ("allenai/OLMo-1B-hf", "olmo1b", "MHA"),
+    # The grid's MHA model is OLMo-2-0425-1B (models/olmo2_1b), not the legacy OLMo-1B-hf.
+    ("allenai/OLMo-2-0425-1B", "olmo2_1b", "MHA"),
     ("Qwen/Qwen3-0.6B", "qwen3_0.6b", "GQA"),
     ("FreedomIntelligence/TinyDeepSeek-0.5B-base", "tinydeepseek_0.5b", "MLA"),
     ("tiiuae/Falcon-H1-0.5B-Base", "falcon_h1_0.5b", "Hybrid Attention + Mamba2"),
     ("google/gemma-3-270m", "gemma3_270m", "MQA + local/global attention"),
+    ("Qwen/Qwen3.5-0.8B-Base", "qwen3_5_0.8b", "Hybrid Attention + Gated DeltaNet"),
 ]
+
+
+def _pinned_revision(dirname: str) -> str | None:
+    """The HF commit pinned in configs/model_<dirname>.yaml (the grid's checkpoints)."""
+    import yaml
+
+    cfg = MODELS_DIR.parent / "configs" / f"model_{dirname}.yaml"
+    if not cfg.exists():
+        return None
+    return (yaml.safe_load(cfg.read_text()) or {}).get("revision")
 
 
 def _is_complete(out: Path) -> bool:
@@ -100,7 +112,7 @@ def main() -> None:
 
         print(f"DOWNLOAD {repo_id} → {out} [{family}]")
         try:
-            snapshot_download(repo_id=repo_id, local_dir=str(out), token=token)
+            snapshot_download(repo_id=repo_id, local_dir=str(out), token=token, revision=_pinned_revision(dirname))
         except GatedRepoError as exc:
             msg = f"{repo_id}: gated — visit https://huggingface.co/{repo_id} and accept the license, then re-run this script"
             print(f"GATED {msg}")

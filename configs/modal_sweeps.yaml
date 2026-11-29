@@ -156,6 +156,85 @@ presets:
       calibration_batch_size: 4
       calibration_seed: 1234
 
+  # Clean grid (R11 -> R13, 2026-11-29). Matched nominal budgets 2x / 4x / 8x per method
+  # (frozen design §5.1): TurboQuant 8/4/2 bits; SnapKV and RocketKV keep L/2, L/4, L/8
+  # tokens (`per_context` fractions of the job's context length L); Palu rank rate
+  # 0.5/0.25/0.125. QJL's ratio is fixed (~1.9x) and joins the 2x budget, flagged as
+  # approximately matched. RocketKV's stage-2 sparse attention attends to half of the kept
+  # tokens (`hsa_budget` = token_budget / 2) so its second stage is active, unlike the pilot.
+  c2_grid:
+    - label: identity_baseline
+      name: identity
+    - label: tq_full_b8
+      name: turboquant
+      stage: full
+      bitwidth: 8
+    - label: tq_full_b4
+      name: turboquant
+      stage: full
+      bitwidth: 4
+    - label: tq_full_b2
+      name: turboquant
+      stage: full
+      bitwidth: 2
+    - label: qjl_default
+      name: qjl
+      bitwidth: 1
+    - label: snapkv_x2
+      name: snapkv
+      window_size: 32
+      kernel_size: 5
+      per_context: {max_capacity_prompt: 0.5}
+    - label: snapkv_x4
+      name: snapkv
+      window_size: 32
+      kernel_size: 5
+      per_context: {max_capacity_prompt: 0.25}
+    - label: snapkv_x8
+      name: snapkv
+      window_size: 32
+      kernel_size: 5
+      per_context: {max_capacity_prompt: 0.125}
+    - label: rocketkv_x2
+      name: rocketkv
+      window_size: 32
+      per_context: {token_budget: 0.5, hsa_budget: 0.25}
+    - label: rocketkv_x4
+      name: rocketkv
+      window_size: 32
+      per_context: {token_budget: 0.25, hsa_budget: 0.125}
+    - label: rocketkv_x8
+      name: rocketkv
+      window_size: 32
+      per_context: {token_budget: 0.125, hsa_budget: 0.0625}
+    - label: palu_cal_cr50
+      name: palu
+      compression_rate: 0.5
+      group_size: 1
+      calibration: wikitext2
+      calibration_samples: 256
+      calibration_seq_len: 1024
+      calibration_batch_size: 4
+      calibration_seed: 1234
+    - label: palu_cal_cr25
+      name: palu
+      compression_rate: 0.25
+      group_size: 1
+      calibration: wikitext2
+      calibration_samples: 256
+      calibration_seq_len: 1024
+      calibration_batch_size: 4
+      calibration_seed: 1234
+    - label: palu_cal_cr12
+      name: palu
+      compression_rate: 0.125
+      group_size: 1
+      calibration: wikitext2
+      calibration_samples: 256
+      calibration_seq_len: 1024
+      calibration_batch_size: 4
+      calibration_seed: 1234
+
 preset_options:
   taxonomy_smoke:
     run_reasoning: true
@@ -178,5 +257,19 @@ preset_options:
     run_kernel_cost: false
     run_memory_bandwidth: true
     run_retrieval: true
+    run_instruction_following: true
+    generated_tokens: 64
+  # Seeds 0-7: the pilot's 8-seed rule triggered (reframe doc §5.2, pilot outcome).
+  # Contexts: 4096 is deferred for compute (2026-11-29); add it with --context-lengths.
+  # Retrieval: the RULER-style suite (R14, medium scale: 3 tasks x 3 depths x 2 trials) replaces
+  # the synthetic one-sentence needle at about the same cost (18 vs 20 generations per job).
+  c2_grid:
+    context_lengths: [512, 2048]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7]
+    run_reasoning: false
+    run_kernel_cost: true
+    run_memory_bandwidth: true
+    run_retrieval: false
+    run_ruler: true
     run_instruction_following: true
     generated_tokens: 64

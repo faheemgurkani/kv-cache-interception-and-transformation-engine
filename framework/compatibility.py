@@ -57,12 +57,19 @@ def check_attention_gate(config) -> GateCheckResult:
     )
 
 
-def check_state_semantics_gate(config, past_key_values) -> GateCheckResult:
+def check_state_semantics_gate(config, past_key_values, *, mla_cache: str | None = None) -> GateCheckResult:
     """Gate C — every inference-state component is accounted for."""
     caps = resolve_model_capabilities(config)
-    issues = state_semantics_issues(past_key_values, caps)
+    native = mla_cache == "native" and caps.native_latent_cache
+    issues = state_semantics_issues(past_key_values, caps, native_latent_intercepted=native)
     if issues:
         return GateCheckResult(CompatibilityGate.STATE_SEMANTICS, False, "; ".join(issues))
+    if native:
+        return GateCheckResult(
+            CompatibilityGate.STATE_SEMANTICS,
+            True,
+            "Native MLA latent intercepted (framework.mla_native): cache holds c_kv + k_pe.",
+        )
     if not caps.state_semantics_complete:
         return GateCheckResult(
             CompatibilityGate.STATE_SEMANTICS,
@@ -82,6 +89,7 @@ def evaluate_compatibility_gates(
     model_loaded: bool,
     forward_ok: bool,
     past_key_values,
+    mla_cache: str | None = None,
 ) -> dict[str, GateCheckResult]:
     """Evaluate all three compatibility gates."""
     return {
@@ -91,7 +99,9 @@ def evaluate_compatibility_gates(
             past_key_values=past_key_values,
         ),
         CompatibilityGate.ATTENTION.value: check_attention_gate(config),
-        CompatibilityGate.STATE_SEMANTICS.value: check_state_semantics_gate(config, past_key_values),
+        CompatibilityGate.STATE_SEMANTICS.value: check_state_semantics_gate(
+            config, past_key_values, mla_cache=mla_cache
+        ),
     }
 
 

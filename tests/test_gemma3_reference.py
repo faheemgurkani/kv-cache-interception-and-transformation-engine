@@ -251,7 +251,12 @@ def test_gemma3_vs_olmo2_measured_kv_ratio(gemma3_model: ModelLayer):
         o_out = olmo2.forward_with_cache(o_ids, use_cache=True)
 
     ratio = visible_state_bytes(g_out.past_key_values) / visible_state_bytes(o_out.past_key_values)
-    expected = (18 * 1) / (16 * 16)
+    # Layers x KV heads x head dim x bytes per element. Gemma3 head_dim is 256 vs OLMo2's 128;
+    # the old expectation (18 * 1) / (16 * 16) only held while OLMo2 loaded in fp32 against
+    # Gemma3's bf16, which cancelled the head-dim factor (2026-11-29: both run in bf16 on GPUs).
+    g_elem = next(iter(g_out.past_key_values.layers)).keys.element_size()
+    o_elem = next(iter(o_out.past_key_values.layers)).keys.element_size()
+    expected = (18 * 1 * 256 * g_elem) / (16 * 16 * 128 * o_elem)
     assert ratio == pytest.approx(expected, rel=1e-3)
 
 

@@ -1,4 +1,5 @@
 model_name: FreedomIntelligence/TinyDeepSeek-0.5B-base
+revision: c4b976c315482979a13105730c2aa82b10a3b575  # pinned HF commit; local weights verified by sha256 (2026-11-29)
 local_path: models/tinydeepseek_0.5b
 
 context_lengths:

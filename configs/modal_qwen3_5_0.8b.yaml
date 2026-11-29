@@ -1,0 +1,34 @@
+# Modal GPU eval for the shortlist model configs/model_qwen3_5_0.8b.yaml (GDN hybrid, E3).
+#
+# Activate with: KV_MODAL_CONFIG=configs/modal_qwen3_5_0.8b.yaml KV_MODEL_CONFIG=configs/model_qwen3_5_0.8b.yaml
+# Weights are downloaded into the model volume on first use (modal_app/worker.py::ensure_model).
+
+# One exact GPU model (2026-11-29). Modal serves `a10g` as either an NVIDIA A10 or an A10G,
+# which shifted fp16 baselines by up to 0.007 nats in the first pilot. The grid keeps the
+# pilot's GPU model, so every job must land on an A10: the worker checks the device before any
+# work and Modal retries a mismatch in a fresh container (see modal_app/worker.py).
+gpu: a10g
+gpu_fallbacks:
+  - a10g
+
+timeout_hours: 8  # GDN layers use the torch fallback kernels (no flash-linear-attention in the image)
+
+hardware:
+  reference_gpu: NVIDIA A10
+  require_reference_gpu: true  # worker fails the job on any other device
+  single_gpu_policy: true
+  multi_gpu_matrix: false
+  collect_peak_memory: true
+  collect_gpu_utilization: true
+
+# KPI gating OFF: every method gets the same KPI set and the uncompressed baselines
+# (audit S4). The job JSON records what ran under `kpi_effective`.
+kpi_gating:
+  skip_extra_passes_ctx_ge: null
+
+volumes:
+  model: kv-engine-qwen3-5-0.8b
+  results: kv-engine-results-qwen3_5_0.8b
+
+secrets:
+  huggingface: huggingface-secret

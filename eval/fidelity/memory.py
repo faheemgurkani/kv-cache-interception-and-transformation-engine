@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import torch
 
 from compressors.base import KVCompressor
-from framework.kv_cache import compressed_size_bytes, get_cache_size_bytes
+from framework.kv_cache import compressed_size_bytes, get_cache_size_bytes, iter_layer_kv
 from framework.model import ModelLayer
 from framework.model_capabilities import resolve_model_capabilities
 from framework.state_compression import compress_state, compressed_attention_layers
@@ -39,6 +39,13 @@ class MemoryMetrics:
     # is charged to the cache. Equals ``compression_ratio`` for every method except Palu,
     # whose factors replace k_proj/v_proj weights and are excluded from ``compression_ratio``.
     compression_ratio_including_shared: float | None = None
+    # MLA only (C1 / H3, 2026-11-29): which cache the run compressed ("expanded" = HF's
+    # per-head K/V, "native" = c_kv + k_pe), and both caches' uncompressed attention bytes
+    # for this context, so a ratio can be stated against either deployment.
+    cache_representation: str | None = None
+    mla_expanded_kv_bytes: int | None = None
+    mla_native_kv_bytes: int | None = None
+    kv_ratio_vs_native_latent: float | None = None
 
 
 def process_memory_mb() -> float:
@@ -114,7 +121,25 @@ def evaluate_memory_from_cache(
     with_shared_bytes = payload_bytes + shared_metadata_bytes + recurrent_bytes
     ratio_including_shared = visible_bytes / with_shared_bytes if with_shared_bytes > 0 else 1.0
 
+    mla_fields: dict = {}
+    if caps.native_latent_cache:
+        from framework.mla_native import expanded_elements_per_token, native_latent_elements_per_token
+
+        config = model_layer.config
+        first_key = next(iter_layer_kv(past_key_values), (None, None))[0]
+        elem = first_key.element_size() if first_key is not None else 2
+        tokens = int(input_ids.size(1))
+        layers = int(config.num_hidden_layers)
+        native_bytes = tokens * layers * native_latent_elements_per_token(config) * elem
+        mla_fields = {
+            "cache_representation": getattr(model_layer, "mla_cache", None) or "expanded",
+            "mla_expanded_kv_bytes": tokens * layers * expanded_elements_per_token(config) * elem,
+            "mla_native_kv_bytes": native_bytes,
+            "kv_ratio_vs_native_latent": native_bytes / compressed_kv_bytes if compressed_kv_bytes else None,
+        }
+
     return MemoryMetrics(
+        **mla_fields,
         context_length=input_ids.size(1),
         num_kv_elements=num_elements,
         uncompressed_bytes=visible_bytes,

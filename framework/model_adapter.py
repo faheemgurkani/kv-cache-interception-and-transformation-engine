@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 import torch
@@ -21,6 +21,9 @@ class AttentionOps:
     has_input_layernorm: bool
     passes_sliding_window: bool
     layer_types: tuple[str, ...] | None = None
+    # Qwen3.5 full-attention layers: ``q_proj`` emits [query | gate] per head and the
+    # attention output is multiplied by sigmoid(gate) before ``o_proj``.
+    output_gate: bool = False
 
 
 AttentionAdapterBuilder = Callable[[str], AttentionOps]
@@ -160,6 +163,30 @@ def _build_deepseek_v3_ops(model_type: str) -> AttentionOps:
     )
 
 
+def _build_qwen3_5_ops(model_type: str) -> AttentionOps:
+    """Qwen3.5 (Gated-DeltaNet hybrid): only its full-attention layers are patched.
+
+    Per-head Q/K RMSNorm, partial RoPE (``apply_rotary_pos_emb`` rotates the leading
+    ``cos.shape[-1]`` dims only) and a sigmoid output gate packed into ``q_proj``.
+    """
+    from transformers.models.qwen3_5.modeling_qwen3_5 import (
+        ALL_ATTENTION_FUNCTIONS,
+        apply_rotary_pos_emb,
+        eager_attention_forward,
+    )
+
+    return AttentionOps(
+        model_type=model_type,
+        apply_rotary_pos_emb=apply_rotary_pos_emb,
+        eager_attention_forward=eager_attention_forward,
+        all_attention_functions=ALL_ATTENTION_FUNCTIONS,
+        qk_norm_layout="per_head",
+        has_input_layernorm=True,
+        passes_sliding_window=False,
+        output_gate=True,
+    )
+
+
 ATTENTION_ADAPTER_REGISTRY: dict[str, AttentionAdapterBuilder] = {
     "qwen3": _build_qwen_ops,
     "qwen2": _build_qwen_ops,
@@ -167,6 +194,8 @@ ATTENTION_ADAPTER_REGISTRY: dict[str, AttentionAdapterBuilder] = {
     "gemma3_text": _build_gemma3_ops,
     "deepseek_v3": _build_deepseek_v3_ops,
     "falcon_h1": _build_falcon_h1_ops,
+    "qwen3_5_text": _build_qwen3_5_ops,
+    "qwen3_5": _build_qwen3_5_ops,
 }
 
 
@@ -186,16 +215,7 @@ def load_attention_ops(config) -> AttentionOps:
     ops = builder(model_type)
     layer_types = getattr(config, "layer_types", None)
     if layer_types:
-        return AttentionOps(
-            model_type=ops.model_type,
-            apply_rotary_pos_emb=ops.apply_rotary_pos_emb,
-            eager_attention_forward=ops.eager_attention_forward,
-            all_attention_functions=ops.all_attention_functions,
-            qk_norm_layout=ops.qk_norm_layout,
-            has_input_layernorm=ops.has_input_layernorm,
-            passes_sliding_window=ops.passes_sliding_window,
-            layer_types=tuple(layer_types),
-        )
+        return replace(ops, layer_types=tuple(layer_types))
     return ops
 
 
@@ -226,10 +246,32 @@ def project_qkv(
     if ops.qk_norm_layout == "mla":
         raise RuntimeError("Use project_attention_states() for MLA (deepseek_v3) attention modules.")
 
-    query_states = attn.q_norm(attn.q_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
+    if ops.output_gate:
+        query_states, gate = torch.chunk(
+            attn.q_proj(hidden_states).view(*input_shape, -1, attn.head_dim * 2), 2, dim=-1
+        )
+        # Kept on the module until finish_attention_output() of this same forward call.
+        attn._kvbench_output_gate = gate.reshape(*input_shape, -1)
+        query_states = attn.q_norm(query_states.reshape(hidden_shape)).transpose(1, 2)
+    else:
+        query_states = attn.q_norm(attn.q_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
     key_states = attn.k_norm(attn.k_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
     value_states = attn.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
     return query_states, key_states, value_states
+
+
+def finish_attention_output(attn: nn.Module, attn_output: torch.Tensor, ops: AttentionOps) -> torch.Tensor:
+    """Output projection of a patched attention forward (``attn_output``: [B, T, H*D]).
+
+    Applies Qwen3.5's sigmoid output gate, stashed by :func:`project_qkv`, before ``o_proj``.
+    """
+    if ops.output_gate:
+        gate = getattr(attn, "_kvbench_output_gate", None)
+        if gate is None:
+            raise RuntimeError("Gated attention output requested before the gate was projected")
+        attn_output = attn_output * torch.sigmoid(gate)
+        attn._kvbench_output_gate = None
+    return attn.o_proj(attn_output)
 
 
 def project_mla_qkv(

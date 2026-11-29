@@ -7,7 +7,7 @@ import torch.nn.functional as F
 
 from compressors.qjl import QJLCompressor
 from framework.attention_patches import align_attention_mask
-from framework.model_adapter import load_attention_ops, project_attention_states
+from framework.model_adapter import finish_attention_output, load_attention_ops, project_attention_states
 from quantizers.qjl_pipeline import QJLTensorPayload
 
 
@@ -58,10 +58,11 @@ def qjl_eager_attention_forward(
     attention_mask: torch.Tensor | None,
     scaling: float,
     num_key_value_groups: int,
+    layer_idx: int | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Attention using QJL-estimated QK^T; values remain exact FP16."""
     head_dim = query.shape[-1]
-    scores = compressor.estimate_attention_scores(query, key_payloads, head_dim)
+    scores = compressor.estimate_attention_scores(query, key_payloads, head_dim, layer=layer_idx)
     expected = head_dim**-0.5
     if abs(scaling - expected) > 1e-6:
         scores = scores * (scaling / expected)
@@ -86,9 +87,9 @@ def enable_qjl_online(model, compressor: QJLCompressor) -> None:
 
     ops = load_attention_ops(model.config)
 
-    from framework.attention_patches import decoder_layers
+    from framework.attention_patches import attention_layer_items
 
-    for layer_idx, layer in enumerate(decoder_layers(model)):
+    for layer_idx, layer in attention_layer_items(model):
         attn = layer.self_attn
 
         def make_forward(layer_index: int, attn_module=attn, attn_ops=ops):
@@ -146,10 +147,11 @@ def enable_qjl_online(model, compressor: QJLCompressor) -> None:
                     attention_mask,
                     scaling=attn_module.scaling,
                     num_key_value_groups=attn_module.num_key_value_groups,
+                    layer_idx=layer_index,
                 )
 
                 attn_output = attn_output.reshape(*input_shape, -1).contiguous()
-                attn_output = attn_module.o_proj(attn_output)
+                attn_output = finish_attention_output(attn_module, attn_output, attn_ops)
                 return attn_output, attn_weights
 
             return forward

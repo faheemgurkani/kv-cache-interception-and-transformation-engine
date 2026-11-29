@@ -166,10 +166,19 @@ def count_visible_state_elements(past_key_values) -> int:
     return total
 
 
-def state_semantics_issues(past_key_values, capabilities: ModelCapabilities) -> list[str]:
-    """Return Gate-C issues when inference-state semantics are incomplete."""
+def state_semantics_issues(
+    past_key_values,
+    capabilities: ModelCapabilities,
+    *,
+    native_latent_intercepted: bool = False,
+) -> list[str]:
+    """Return Gate-C issues when inference-state semantics are incomplete.
+
+    ``native_latent_intercepted``: the engine runs MLA through ``framework.mla_native``, so
+    the cache holds the native latent and the expanded-K/V issue does not apply (E4).
+    """
     issues: list[str] = []
-    if capabilities.native_latent_cache:
+    if capabilities.native_latent_cache and not native_latent_intercepted:
         issues.append(
             "Native latent KV is not exposed in the cache; benchmarks use HF's expanded "
             "per-head K/V reconstruction unless MLA-native interception is added."
@@ -180,7 +189,9 @@ def state_semantics_issues(past_key_values, capabilities: ModelCapabilities) -> 
                 f"Layer {state.layer_idx} exposes recurrent state but "
                 "capabilities.has_recurrent_state=False."
             )
-    if not capabilities.state_semantics_complete:
+    if not capabilities.state_semantics_complete and not (
+        native_latent_intercepted and capabilities.native_latent_cache
+    ):
         issues.append(
             f"Capability metadata marks state semantics incomplete for "
             f"model_type={capabilities.model_type!r}."

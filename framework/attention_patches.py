@@ -14,6 +14,7 @@ ONLINE_FLAGS: tuple[str, ...] = (
     "_rocketkv_online_enabled",
     "_snapkv_online_enabled",
     "_palu_online_enabled",
+    "_mla_native_enabled",
 )
 
 
@@ -27,6 +28,19 @@ def decoder_layers(model):
     if layers is None:
         raise AttributeError("Could not locate decoder layers for attention patches")
     return layers
+
+
+def attention_layer_items(model) -> list[tuple[int, object]]:
+    """``(model_layer_idx, layer)`` for every decoder layer with softmax attention.
+
+    Gated-DeltaNet hybrids (Qwen3.5) put ``linear_attn`` instead of ``self_attn`` on most
+    layers; those have no K/V cache and are never patched (2026-11-29).
+    """
+    return [
+        (layer_idx, layer)
+        for layer_idx, layer in enumerate(decoder_layers(model))
+        if getattr(layer, "self_attn", None) is not None
+    ]
 
 
 def align_attention_mask(
@@ -62,17 +76,18 @@ def ensure_vanilla_attention(model) -> None:
     and drop online-enable flags so the next ``enable_*_online`` re-binds the
     *current* compressor instead of a stale closure.
     """
-    layers = decoder_layers(model)
+    items = attention_layer_items(model)
     stored = getattr(model, "_kvbench_vanilla_attn_forwards", None)
     if stored is None:
-        model._kvbench_vanilla_attn_forwards = [layer.self_attn.forward for layer in layers]
+        model._kvbench_vanilla_attn_forwards = {idx: layer.self_attn.forward for idx, layer in items}
     else:
-        if len(stored) != len(layers):
+        if sorted(stored) != [idx for idx, _ in items]:
             raise RuntimeError(
-                f"Vanilla attention snapshot has {len(stored)} layers, model has {len(layers)}"
+                f"Vanilla attention snapshot covers layers {sorted(stored)}, model has "
+                f"{[idx for idx, _ in items]}"
             )
-        for layer, fwd in zip(layers, stored):
-            layer.self_attn.forward = fwd
+        for idx, layer in items:
+            layer.self_attn.forward = stored[idx]
     from framework.palu_online import remove_lowrank_projections
 
     remove_lowrank_projections(model)

@@ -3,6 +3,7 @@
 Sub-metrics:
 - task_quality          — sliding-window perplexity (compressed vs baseline)
 - retrieval             — needle-in-haystack exact-match recall
+- ruler                 — RULER-style NIAH single / multi-key / multi-value, medium scale (opt-in)
 - reasoning             — synthetic multi-step arithmetic accuracy
 - instruction_following — output-format compliance rate
 
@@ -19,6 +20,7 @@ from compressors.base import KVCompressor
 from eval.behavior.instruction_following import InstructionFollowingMetrics, evaluate_instruction_following
 from eval.behavior.reasoning import ReasoningMetrics, evaluate_reasoning
 from eval.behavior.retrieval import RetrievalMetrics, evaluate_retrieval
+from eval.behavior.ruler import RulerMetrics, evaluate_ruler
 from eval.behavior.task_quality import (
     PerplexityResult,
     evaluate_perplexity,
@@ -33,7 +35,9 @@ __all__ = [
     "InstructionFollowingMetrics",
     "ReasoningMetrics",
     "RetrievalMetrics",
+    "RulerMetrics",
     "evaluate_behavior",
+    "evaluate_ruler",
     "evaluate_instruction_following",
     "PerplexityResult",
     "evaluate_perplexity",
@@ -59,6 +63,7 @@ class BehaviorMetrics:
     retrieval: RetrievalMetrics | None = None
     reasoning: ReasoningMetrics | None = None
     instruction_following: InstructionFollowingMetrics | None = None
+    ruler: RulerMetrics | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -73,6 +78,7 @@ class BehaviorMetrics:
             },
             "eval_seed": self.eval_seed,
             "retrieval": self.retrieval.to_dict() if self.retrieval else None,
+            "ruler": self.ruler.to_dict() if self.ruler else None,
             "reasoning": self.reasoning.to_dict() if self.reasoning else None,
             "instruction_following": (
                 self.instruction_following.to_dict() if self.instruction_following else None
@@ -89,6 +95,7 @@ def evaluate_behavior(
     run_retrieval: bool = True,
     run_reasoning: bool = False,
     run_instruction_following: bool = True,
+    run_ruler: bool = False,
     include_baseline: bool = False,
     perplexity_stride: int = 512,
     context_length: int | None = None,
@@ -135,6 +142,12 @@ def evaluate_behavior(
         else None
     )
     _free()
+    ruler = (
+        evaluate_ruler(model_layer, compressor, context_length or input_ids.size(1), seed=seed)
+        if run_ruler
+        else None
+    )
+    _free()
     reasoning = evaluate_reasoning(model_layer, compressor, seed=seed) if run_reasoning else None
     _free()
     instruction_following = (
@@ -153,6 +166,7 @@ def evaluate_behavior(
         token_nlls_baseline=baseline_result.token_nlls if baseline_result is not None else None,
         eval_seed=seed,
         retrieval=retrieval,
+        ruler=ruler,
         reasoning=reasoning,
         instruction_following=instruction_following,
     )

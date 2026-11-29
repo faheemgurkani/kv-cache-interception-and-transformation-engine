@@ -218,14 +218,18 @@ class RocketKVCompressor(KVCompressor):
         if not state.stage1_locked or query.shape[2] != 1:
             return key, value, stage1_local
 
-        perm_prefix = self._permanent_prefix_global(layer)
-        perm_local = self._global_to_local(perm_prefix, stored_global)
+        # Stage 2 is a per-step top-k over the stored tokens by approximate score; only the
+        # newest token (the query's own key) is forced in. Forcing stage 1's whole permanent
+        # prefix (before 2026-11-29) filled the budget whenever hsa_budget < token_budget,
+        # so decode attended only to old prefix tokens and never to the recent window or to
+        # itself (Qwen3-0.6B at ctx 256, budget 64 / hsa 32: PPL 6,045 vs 11; audit B15).
+        newest = torch.tensor([key.shape[2] - 1], dtype=torch.long, device=key.device)
         sparse_key, sparse_value, stage2_local = self.hsa.select_with_budget(
             query,
             key,
             value,
             self.hsa_budget,
-            permanent_indices=perm_local,
+            permanent_indices=newest,
         )
         mask_local = stage1_local[stage2_local.to(stage1_local.device)]
         return sparse_key, sparse_value, mask_local

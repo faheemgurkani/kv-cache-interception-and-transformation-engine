@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import modal
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from modal_app.image import MODEL_MOUNT, RESULTS_MOUNT, cuda_image, model_volume, results_volume
 from modal_app.job_spec import EvalJobSpec, resolve_kpi_plan
@@ -53,8 +52,18 @@ def _ensure_model_weights() -> Path:
         return model_path
 
     model_path.mkdir(parents=True, exist_ok=True)
-    AutoTokenizer.from_pretrained(model_name, revision=revision).save_pretrained(model_path)
-    AutoModelForCausalLM.from_pretrained(model_name, revision=revision, torch_dtype="auto").save_pretrained(model_path)
+    # Exact checkpoint files at the pinned commit, not a from_pretrained/save_pretrained round
+    # trip: re-saving through a newer transformers rewrote the Gemma3 volume and changed what
+    # loaded (2026-11-29). Multimodal wrappers (Qwen3.5) keep their config; ModelLayer loads
+    # the text model from it.
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(
+        repo_id=model_name,
+        revision=revision,
+        local_dir=str(model_path),
+        allow_patterns=MODEL_FILE_PATTERNS,
+    )
     source_file.write_text(json.dumps({"model_name": model_name, "revision": revision}, indent=2))
     model_volume.commit()
     return model_path
@@ -69,6 +78,9 @@ def ensure_model() -> str:
     """One-time (or idempotent) model download into Modal Volume."""
     path = _ensure_model_weights()
     return str(path)
+
+
+MODEL_FILE_PATTERNS = ["*.json", "*.safetensors", "*.txt", "*.model", "*.tiktoken", "LICENSE*"]
 
 
 class WrongGPUError(RuntimeError):
@@ -125,7 +137,7 @@ def eval_worker(job: dict) -> dict:
             **seeded_compressor_kwargs(spec.compressor, spec.get_compressor_kwargs(), spec.eval_seed),
         )
 
-        model_layer = ModelLayer(model_path=model_path)
+        model_layer = ModelLayer(model_path=model_path, mla_cache=spec.mla_cache)
         runner = EvaluationRunner(
             model_layer=model_layer,
             compressor=compressor,
@@ -147,6 +159,7 @@ def eval_worker(job: dict) -> dict:
             run_throughput=not spec.skip_throughput,
             run_retrieval=spec.run_retrieval,
             run_instruction_following=spec.run_instruction_following,
+            run_ruler=spec.run_ruler,
             run_reasoning=run_reasoning,
             run_peak_memory=run_peak,
             run_gpu_utilization=run_gpu_util,

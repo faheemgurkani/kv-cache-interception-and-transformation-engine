@@ -17,6 +17,9 @@ Usage:
   # Seeded sweep (C2 pilot): one job per config × ctx × seed
   modal run modal_app/sweep.py::main --preset c2_pilot --context-lengths 2048 --seeds 0,1,2 --sync
 
+  # Clean grid (R11/R13): budgets 2/4/8x per method, seeds and contexts from the preset
+  modal run --detach modal_app/sweep.py::main --preset c2_grid --output c2_grid
+
   # Subset sweep
   modal run --detach modal_app/sweep.py --preset rocketkv --context-lengths 128,512 --labels rocketkv_r50
 
@@ -31,9 +34,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modal_app.job_spec import build_sweep_jobs, default_context_lengths, filter_existing_jobs, get_sweep_configs
+from modal_app.job_spec import (
+    build_sweep_jobs,
+    default_context_lengths,
+    filter_existing_jobs,
+    get_preset_axes,
+    get_sweep_configs,
+)
 from modal_app.merge import load_payloads_from_directory, write_merged_reports
 from modal_app.worker import app, eval_worker, list_completed_jobs
+
+
+def _model_family() -> str | None:
+    from framework.config import load_model_config
+
+    return (((load_model_config().get("compatibility") or {}).get("architecture")) or {}).get("family")
 
 
 @app.local_entrypoint()
@@ -48,13 +63,15 @@ def main(
     skip_throughput: bool = False,
     output: str = "phase5_modal_sweep",
     seeds: str = "",
+    mla_cache: str = "",
 ):
+    axes = get_preset_axes(preset)
     lengths = (
         [int(item.strip()) for item in context_lengths.split(",") if item.strip()]
         if context_lengths.strip()
-        else default_context_lengths()
+        else axes.get("context_lengths") or default_context_lengths()
     )
-    seed_list = [int(item.strip()) for item in seeds.split(",") if item.strip()] or None
+    seed_list = [int(item.strip()) for item in seeds.split(",") if item.strip()] or axes.get("seeds") or None
     label_filter = [item.strip() for item in labels.split(",") if item.strip()] or None
     sweep_configs = get_sweep_configs(preset)
 
@@ -65,6 +82,8 @@ def main(
         skip_perplexity=skip_perplexity,
         skip_throughput=skip_throughput,
         seeds=seed_list,
+        mla_cache=mla_cache or None,
+        model_family=_model_family(),
     )
 
     if resume and not no_resume:

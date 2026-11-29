@@ -8,6 +8,7 @@ from compressors.rocketkv import RocketKVCompressor
 from framework.attention_patches import window_truncated_layer
 from framework.model_adapter import (
     attention_call_kwargs,
+    finish_attention_output,
     load_attention_ops,
     project_attention_states,
     resolve_attention_interface,
@@ -20,17 +21,21 @@ def apply_online_kv_sparsity(
     query: torch.Tensor,
     key: torch.Tensor,
     value: torch.Tensor,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    *,
+    return_stored: bool = False,
+):
     """Apply RocketKV stage-1 (permanent) then stage-2 (HSA) sparsity.
 
-    Returns sparse K/V plus ``kept_indices`` into the pre-sparsity sequence axis.
+    Returns sparse K/V plus ``kept_indices`` into the pre-sparsity sequence axis. With
+    ``return_stored`` it also returns the stage-1 K/V and their local indices: that is what
+    the cache must keep. Stage 2 only chooses which stored tokens this step attends to.
     """
     if key.shape[2] == 0:
         empty = torch.empty(0, dtype=torch.long, device=key.device)
-        return key, value, empty
+        return (key, value, empty, key, value, empty) if return_stored else (key, value, empty)
 
     global_indices = compressor.extend_global_indices(layer_idx, key.shape[2], key.device)
-    stored_global, key, value, _, stage1_local = compressor.apply_stage1(
+    stored_global, stored_key, stored_value, _, stage1_local = compressor.apply_stage1(
         key,
         value,
         layer=layer_idx,
@@ -39,14 +44,16 @@ def apply_online_kv_sparsity(
     )
     key, value, mask_local = compressor.apply_stage2(
         query,
-        key,
-        value,
+        stored_key,
+        stored_value,
         stored_global,
         layer=layer_idx,
         stage1_local=stage1_local,
     )
     if mask_local.numel() != key.shape[2]:
         mask_local = mask_local[: key.shape[2]]
+    if return_stored:
+        return key, value, mask_local, stored_key, stored_value, stage1_local
     return key, value, mask_local
 
 
@@ -122,9 +129,9 @@ def enable_rocketkv_online(model, compressor: RocketKVCompressor) -> None:
 
     ops = load_attention_ops(model.config)
 
-    from framework.attention_patches import decoder_layers
+    from framework.attention_patches import attention_layer_items
 
-    for layer_idx, layer in enumerate(decoder_layers(model)):
+    for layer_idx, layer in attention_layer_items(model):
         attn = layer.self_attn
 
         def make_forward(layer_index: int, attn_module=attn, attn_ops=ops):
@@ -174,18 +181,30 @@ def enable_rocketkv_online(model, compressor: RocketKVCompressor) -> None:
                     _write_sparse_cache(past_key_values, layer_index, stored_key, stored_value)
                 else:
                     compressor.passthrough_layers.discard(layer_index)
-                    key_states, value_states, kept_indices = apply_online_kv_sparsity(
+                    # Decode: the cache keeps stage 1's selection; stage 2 (HSA) only picks
+                    # which of those tokens this step attends to. Writing the HSA subset back
+                    # (before 2026-11-29) evicted down to ``hsa_budget`` permanently (audit
+                    # B15); it was a no-op only while hsa_budget == token_budget (C2 pilot).
+                    (
+                        key_states,
+                        value_states,
+                        kept_indices,
+                        stored_key,
+                        stored_value,
+                        _,
+                    ) = apply_online_kv_sparsity(
                         compressor,
                         layer_index,
                         query_states,
                         key_states,
                         value_states,
+                        return_stored=True,
                     )
                     _write_sparse_cache(
                         past_key_values,
                         layer_index,
-                        key_states,
-                        value_states,
+                        stored_key,
+                        stored_value,
                     )
                     attention_mask = align_attention_mask(
                         attention_mask,
@@ -216,7 +235,7 @@ def enable_rocketkv_online(model, compressor: RocketKVCompressor) -> None:
                 )
 
                 attn_output = attn_output.reshape(*input_shape, -1).contiguous()
-                attn_output = attn_module.o_proj(attn_output)
+                attn_output = finish_attention_output(attn_module, attn_output, attn_ops)
                 return attn_output, attn_weights
 
             return forward

@@ -19,8 +19,9 @@ from framework.kv_cache import (
     decompress_cache,
     decompress_to_legacy_cache,
     incremental_seq_length,
+    compressed_layer_index,
     is_incremental_compressed,
-    iter_layer_kv,
+    iter_attention_kv,
 )
 from quantizers.rocketkv import RocketKVLayerPayload
 from quantizers.snapkv import SnapKVLayerPayload
@@ -73,7 +74,14 @@ class KVCacheEngine:
             ensure_vanilla_attention(model)
         except AttributeError:
             pass
-        if getattr(compressor, "name", "") == "rocketkv":
+        from framework.mla_native import MLA_CACHE_NATIVE, enable_mla_native, model_mla_cache_mode
+
+        self.mla_cache = model_mla_cache_mode(model)
+        if self.mla_cache == MLA_CACHE_NATIVE:
+            # Native MLA (E4): the cache holds latents; eviction methods select latent rows
+            # inside the native forward, so no compressor-specific patch is installed.
+            enable_mla_native(model, compressor)
+        elif getattr(compressor, "name", "") == "rocketkv":
             from framework.rocketkv_online import enable_rocketkv_online
 
             enable_rocketkv_online(model, compressor)
@@ -106,13 +114,13 @@ class KVCacheEngine:
         the tokens produced by this step; a stored payload is never recomputed.
         """
         new_layers: list[CompressedKV] = []
-        for layer_idx, (key, value) in enumerate(iter_layer_kv(past_key_values)):
+        for position, (layer_idx, key, value) in enumerate(iter_attention_kv(past_key_values)):
             total_seq = key.shape[2]
             if prior_layers is None:
                 key_payloads: list[object] = []
                 value_payloads: list[object] = []
             else:
-                prior = prior_layers[layer_idx]
+                prior = prior_layers[position]
                 key_payloads = list(prior.keys)  # type: ignore[arg-type]
                 value_payloads = list(prior.values)  # type: ignore[arg-type]
                 if new_tokens is not None:
@@ -236,10 +244,12 @@ class KVCacheEngine:
         past_kv = None
         if cache is not None and cache.layers:
             if getattr(self.compressor, "name", "") == "rocketkv":
-                for layer_idx, layer in enumerate(cache.layers):
+                for position, layer in enumerate(cache.layers):
                     payload = layer.keys
                     if isinstance(payload, RocketKVLayerPayload):
-                        self.compressor.restore_state_from_payload(layer_idx, payload)  # type: ignore[attr-defined]
+                        self.compressor.restore_state_from_payload(  # type: ignore[attr-defined]
+                            compressed_layer_index(layer, position), payload
+                        )
             elif getattr(self.compressor, "name", "") == "qjl":
                 self.compressor.sync_key_payloads_from_cache(cache.layers)  # type: ignore[attr-defined]
             past_kv = self._legacy_cache_from_prefix(cache, input_ids.device)
@@ -265,24 +275,24 @@ class KVCacheEngine:
         prior_layers = cache.layers if cache is not None else None
         if getattr(self.compressor, "name", "") == "rocketkv":
             new_layers: list[CompressedKV] = []
-            for layer_idx, (key, value) in enumerate(iter_layer_kv(outputs.past_key_values)):
+            for position, (layer_idx, key, value) in enumerate(iter_attention_kv(outputs.past_key_values)):
                 prior_payload = None
                 if prior_layers is not None:
-                    prior = prior_layers[layer_idx].keys
+                    prior = prior_layers[position].keys
                     if isinstance(prior, RocketKVLayerPayload):
                         prior_payload = prior
                 orig_len = key.shape[2]
                 if prior_payload is not None and prior_payload.selected_indices.numel():
                     orig_len = max(orig_len, int(prior_payload.selected_indices.max().item()) + 1)
-                new_layers.append(
-                    self.compressor.compress_layer_from_kv(  # type: ignore[attr-defined]
-                        key,
-                        value,
-                        layer_idx,
-                        original_seq_len=orig_len,
-                        prior_payload=prior_payload,
-                    )
+                compressed = self.compressor.compress_layer_from_kv(  # type: ignore[attr-defined]
+                    key,
+                    value,
+                    layer_idx,
+                    original_seq_len=orig_len,
+                    prior_payload=prior_payload,
                 )
+                compressed.layer = layer_idx
+                new_layers.append(compressed)
             new_cache = CompressedCache(layers=new_layers)
             self.compressed_cache = new_cache
             self._last_full_cache = outputs.past_key_values
@@ -293,15 +303,15 @@ class KVCacheEngine:
             logical_seq = (
                 cache.logical_seq_len if cache is not None and cache.logical_seq_len is not None else prev_seq
             ) + input_ids.shape[1]
-            for layer_idx, (key, value) in enumerate(iter_layer_kv(outputs.past_key_values)):
-                new_layers.append(
-                    self.compressor.wrap_layer_from_kv(  # type: ignore[attr-defined]
-                        key,
-                        value,
-                        layer_idx,
-                        original_seq_len=logical_seq,
-                    )
+            for layer_idx, key, value in iter_attention_kv(outputs.past_key_values):
+                compressed = self.compressor.wrap_layer_from_kv(  # type: ignore[attr-defined]
+                    key,
+                    value,
+                    layer_idx,
+                    original_seq_len=logical_seq,
                 )
+                compressed.layer = layer_idx
+                new_layers.append(compressed)
             new_cache = CompressedCache(layers=new_layers)
             self.compressed_cache = new_cache
             self._last_full_cache = outputs.past_key_values

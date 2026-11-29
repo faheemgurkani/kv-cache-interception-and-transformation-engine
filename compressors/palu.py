@@ -27,19 +27,18 @@ def _allocator_bytes() -> int | None:
 
 
 def _iter_self_attn_modules(model):
-    """Yield per-layer attention modules across nested HF causal-LM wrappers."""
-    inner = getattr(model, "model", model)
-    layers = getattr(inner, "layers", None)
-    if layers is None:
-        inner = getattr(inner, "language_model", inner)
-        layers = getattr(inner, "layers", None)
-    if layers is None:
-        raise AttributeError("Could not locate decoder layers for Palu bind_model")
-    for layer in layers:
-        attn = getattr(layer, "self_attn", None)
-        if attn is None:
-            raise AttributeError("Decoder layer has no self_attn for Palu bind_model")
-        yield attn
+    """Yield ``(model_layer_idx, attention module)`` across nested HF causal-LM wrappers.
+
+    Layers without softmax attention (Qwen3.5 Gated-DeltaNet layers) are skipped; the
+    index stays the model layer index so factors line up with the engine's layer ids.
+    """
+    from framework.attention_patches import attention_layer_items
+
+    items = attention_layer_items(model)
+    if not items:
+        raise AttributeError("Decoder layers have no self_attn for Palu bind_model")
+    for layer_idx, layer in items:
+        yield layer_idx, layer.self_attn
 
 
 def _kv_projection_geometry(attn, k_weight: torch.Tensor) -> tuple[int, int]:
@@ -149,7 +148,7 @@ class PaluCompressor(KVCompressor):
 
             return hook
 
-        handles = [attn.k_proj.register_forward_pre_hook(make_hook(i)) for i, attn in enumerate(attns)]
+        handles = [attn.k_proj.register_forward_pre_hook(make_hook(i)) for i, attn in attns]
         device = next(model.parameters()).device
         try:
             for i in range(0, calibration_ids.shape[0], self.calibration_batch_size):
@@ -182,7 +181,7 @@ class PaluCompressor(KVCompressor):
                 "(or construct with calibration='none' for the data-free variant)."
             )
         start = time.perf_counter()
-        for layer_idx, attn in enumerate(_iter_self_attn_modules(model)):
+        for layer_idx, attn in _iter_self_attn_modules(model):
             k_weight = attn.k_proj.weight.detach().cpu()
             v_weight = attn.v_proj.weight.detach().cpu()
             num_kv_heads, head_dim = _kv_projection_geometry(attn, k_weight)

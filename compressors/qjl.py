@@ -17,6 +17,8 @@ class QJLCompressor(KVCompressor):
     """
 
     name = "qjl"
+    # decompress_kv depends only on the stored payload and the seeded projection (engine memo).
+    pure_decompress = True
 
     def __init__(self, bitwidth: int = 1, seed: int = 42, proj_dim: int | None = None) -> None:
         self.bitwidth = bitwidth
@@ -25,17 +27,20 @@ class QJLCompressor(KVCompressor):
 
     def reset_state(self) -> None:
         self._online_key_payloads.clear()
+        self.pipeline.reset_sketch_cache()
 
     def online_key_payloads(self, layer: int) -> list[QJLTensorPayload]:
         return self._online_key_payloads.setdefault(layer, [])
 
     def sync_key_payloads_from_cache(self, layers: list[CompressedKV]) -> None:
         """Restore per-token key payloads from the incremental compressed cache."""
+        from framework.kv_cache import compressed_layer_index
+
         self._online_key_payloads.clear()
-        for layer_idx, layer in enumerate(layers):
+        for position, layer in enumerate(layers):
             keys = layer.keys
             if isinstance(keys, list):
-                self._online_key_payloads[layer_idx] = list(keys)  # type: ignore[arg-type]
+                self._online_key_payloads[compressed_layer_index(layer, position)] = list(keys)  # type: ignore[arg-type]
 
     def compress_key_token(self, layer: int, key_slice: torch.Tensor) -> QJLTensorPayload:
         payload = self.pipeline.compress_tensor(key_slice, mode="key")
@@ -65,12 +70,17 @@ class QJLCompressor(KVCompressor):
         query: torch.Tensor,
         key_payload: object,
         head_dim: int,
+        layer: int | None = None,
     ) -> torch.Tensor:
-        """Estimate QK^T / sqrt(d) using the QJL asymmetric inner-product estimator."""
+        """Estimate QK^T / sqrt(d) using the QJL asymmetric inner-product estimator.
+
+        ``layer`` (online decode only) lets the pipeline reuse the previous step's stacked
+        sketches for that layer; scores are identical with or without it.
+        """
         num_q_heads = query.shape[1]
         if isinstance(key_payload, list):
             return self.pipeline.estimate_attention_scores(
-                query, key_payload, head_dim, num_q_heads=num_q_heads
+                query, key_payload, head_dim, num_q_heads=num_q_heads, cache_key=layer
             )
         return self.pipeline.estimate_attention_scores(
             query, key_payload, head_dim, num_q_heads=num_q_heads  # type: ignore[arg-type]

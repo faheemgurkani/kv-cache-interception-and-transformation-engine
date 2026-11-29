@@ -17,7 +17,7 @@ import torch
 import torch.nn.functional as F
 
 from compressors.base import KVCompressor
-from framework.kv_cache import iter_layer_kv
+from framework.kv_cache import iter_attention_kv
 
 
 @dataclass
@@ -57,9 +57,17 @@ def _cosine_similarity(original: torch.Tensor, reconstructed: torch.Tensor) -> f
     return max(-1.0, min(1.0, value))
 
 
-def evaluate_representation(past_key_values, compressor: KVCompressor) -> RepresentationMetrics:
+def evaluate_representation(
+    past_key_values,
+    compressor: KVCompressor,
+    reconstructed: dict | None = None,
+) -> RepresentationMetrics:
     """Round-trip each layer's K/V through the compressor and measure RMSE, relative
-    error, and cosine similarity."""
+    error, and cosine similarity.
+
+    ``reconstructed`` (calibrated Palu): per-layer ``(K_hat, V_hat)`` the online method
+    produces from the same layer inputs; used instead of a cache round trip.
+    """
     key_rmses: list[float] = []
     value_rmses: list[float] = []
     key_rel_errors: list[float] = []
@@ -68,9 +76,19 @@ def evaluate_representation(past_key_values, compressor: KVCompressor) -> Repres
     value_cosines: list[float] = []
     first_key: torch.Tensor | None = None
 
-    for layer_idx, (key, value) in enumerate(iter_layer_kv(past_key_values)):
+    for layer_idx, key, value in iter_attention_kv(past_key_values):
         if first_key is None:
             first_key = key
+        if reconstructed is not None:
+            k_hat, v_hat = (t.to(key.device) for t in reconstructed[layer_idx])
+            key_ref, value_ref = key, value
+            key_rmses.append((key_ref.float() - k_hat.float()).pow(2).mean().sqrt().item())
+            value_rmses.append((value_ref.float() - v_hat.float()).pow(2).mean().sqrt().item())
+            key_rel_errors.append(_relative_error(key_ref, k_hat))
+            value_rel_errors.append(_relative_error(value_ref, v_hat))
+            key_cosines.append(_cosine_similarity(key_ref, k_hat))
+            value_cosines.append(_cosine_similarity(value_ref, v_hat))
+            continue
         k_hat, v_hat, key_ref, value_ref = _layer_roundtrip(key, value, compressor, layer_idx)
 
         if hasattr(compressor, "reconstruction_error"):
@@ -92,7 +110,11 @@ def evaluate_representation(past_key_values, compressor: KVCompressor) -> Repres
     n = len(key_rmses)
     degenerate = False
     degenerate_reason: str | None = None
-    if getattr(compressor, "name", "") == "palu" and hasattr(compressor, "fidelity_rank_capped_by_seq"):
+    if (
+        reconstructed is None
+        and getattr(compressor, "name", "") == "palu"
+        and hasattr(compressor, "fidelity_rank_capped_by_seq")
+    ):
         if first_key is not None:
             seq_len = int(first_key.shape[2])
             head_dim = int(first_key.shape[-1])

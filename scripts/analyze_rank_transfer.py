@@ -21,6 +21,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from eval.cross_dim.grid_io import (  # noqa: E402
+    ARCH_BY_MODEL,
+    BASELINE_LABEL,
+    arch_key,
+    job_context,
+    load_payloads,
+)
 from eval.cross_dim.rank_transfer import (  # noqa: E402
     H1_FROZEN,
     h1_verdict,
@@ -28,27 +35,12 @@ from eval.cross_dim.rank_transfer import (  # noqa: E402
     rankings,
     score_table,
 )
-from modal_app.merge import load_payloads_from_directory  # noqa: E402
 
-# Architecture class per checkpoint (docs/architecture/MODEL_ARCHITECTURE_MATRIX.md).
-ARCH_BY_MODEL = {
-    "allenai/OLMo-2-0425-1B": "mha_olmo2",
-    "Qwen/Qwen3-0.6B": "gqa_qwen3",
-    "google/gemma-3-270m": "mqa_swa_gemma3",
-    "tiiuae/Falcon-H1-0.5B-Base": "hybrid_mamba2_falcon_h1",
-}
-BASELINE_LABEL = "identity_baseline"
+__all__ = ["ARCH_BY_MODEL", "collect"]
 
 
 def _load(paths: list[Path]) -> list[dict]:
-    payloads: list[dict] = []
-    for path in paths:
-        if path.is_dir():
-            payloads.extend(load_payloads_from_directory(path))
-        else:
-            data = json.loads(path.read_text())
-            payloads.extend(data["results"] if isinstance(data, dict) and "results" in data else [data])
-    return [p for p in payloads if p.get("status", "ok") == "ok"]
+    return load_payloads(paths)
 
 
 def collect(payloads: list[dict], reference: str = "engine_identity") -> tuple[dict, dict, list[str]]:
@@ -62,7 +54,7 @@ def collect(payloads: list[dict], reference: str = "engine_identity") -> tuple[d
     identity_nlls: dict[tuple[str, int], list[float]] = {}
     for p in payloads:
         if p.get("label") == BASELINE_LABEL:
-            arch = ARCH_BY_MODEL.get(p.get("model_name"), p.get("model_name") or "unknown")
+            arch = arch_key(p)
             seed = int((p.get("job") or {}).get("eval_seed") or 0)
             nlls = (((p.get("behavior") or {}).get("task_quality")) or {}).get("token_nlls")
             if nlls:
@@ -71,7 +63,7 @@ def collect(payloads: list[dict], reference: str = "engine_identity") -> tuple[d
     side: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
     problems: list[str] = []
     for p in payloads:
-        arch = ARCH_BY_MODEL.get(p.get("model_name"), p.get("model_name") or "unknown")
+        arch = arch_key(p)
         label = p.get("label")
         seed = int((p.get("job") or {}).get("eval_seed") or 0)
         tq = ((p.get("behavior") or {}).get("task_quality")) or {}
@@ -103,6 +95,7 @@ def collect(payloads: list[dict], reference: str = "engine_identity") -> tuple[d
             "kv_ratio": fid.get("kv_compression_ratio"),
             "nominal_ratio": cost.get("theoretical_compression_ratio"),
             "retrieval_em": retr.get("exact_match_accuracy"),
+            "ruler_mean": ((p.get("behavior") or {}).get("ruler") or {}).get("mean_score"),
             "tokens_per_sec": thr.get("tokens_per_second"),
             "git_sha": p.get("git_sha"),
             "git_dirty": (p.get("git_state") or {}).get("dirty"),
@@ -127,9 +120,29 @@ def main() -> None:
         default="engine_identity",
         help="NLL reference: identity through the engine (default) or the full-forward baseline.",
     )
+    parser.add_argument(
+        "--context-length",
+        type=int,
+        default=None,
+        help="Analyse one context length (required when the inputs hold several, as in the grid).",
+    )
+    parser.add_argument(
+        "--n-contexts",
+        type=int,
+        default=None,
+        help="Bonferroni multiplier for context lengths (H1: pairs x contexts). Default: number of "
+        "distinct context lengths in the inputs.",
+    )
     args = parser.parse_args()
 
-    cells_by_seed, side, problems = collect(_load(args.inputs), reference=args.reference)
+    payloads = _load(args.inputs)
+    contexts = sorted({job_context(p) for p in payloads})
+    if len(contexts) > 1 and args.context_length is None:
+        raise SystemExit(f"inputs hold context lengths {contexts}; pass --context-length (one per run)")
+    if args.context_length is not None:
+        payloads = [p for p in payloads if job_context(p) == args.context_length]
+    n_contexts = args.n_contexts or len(contexts)
+    cells_by_seed, side, problems = collect(payloads, reference=args.reference)
     archs = sorted({a for a, _ in cells_by_seed})
     labels = sorted({lab for _, lab in cells_by_seed if args.include_identity or lab != BASELINE_LABEL})
     seeds = sorted({s for cell in cells_by_seed.values() for s in cell})
@@ -144,6 +157,8 @@ def main() -> None:
         "compressors": complete,
         "dropped_incomplete_compressors": dropped,
         "seeds": seeds,
+        "context_length": args.context_length or (contexts[0] if contexts else None),
+        "bonferroni_contexts": n_contexts,
         "problems": problems,
         "provenance": sorted({(v["git_sha"], v["git_dirty"]) for cell in side.values() for v in cell.values()}, key=str),
     }
@@ -154,12 +169,12 @@ def main() -> None:
         f"{a}/{lab}": {
             "n_seeds": len(side[(a, lab)]),
             **{k: _mean(v[k] for v in side[(a, lab)].values()) for k in (
-                "ppl", "ppl_baseline", "delta_nll_vs_full_forward", "measured_ratio", "kv_ratio", "nominal_ratio", "retrieval_em", "tokens_per_sec")},
+                "ppl", "ppl_baseline", "delta_nll_vs_full_forward", "measured_ratio", "kv_ratio", "nominal_ratio", "retrieval_em", "ruler_mean", "tokens_per_sec")},
         }
         for (a, lab) in sorted(side)
     }
     if len(archs) >= 2 and len(complete) >= 3:
-        pairs = pairwise_rank_agreement(cells, archs, complete, n_boot=args.n_boot)
+        pairs = pairwise_rank_agreement(cells, archs, complete, n_boot=args.n_boot, extra_comparisons=n_contexts)
         report["pairs"] = [p.to_dict() for p in pairs]
         report["h1_rule_applied"] = h1_verdict(pairs)
     else:

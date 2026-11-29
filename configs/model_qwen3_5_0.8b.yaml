@@ -1,0 +1,43 @@
+# GDN hybrid (E3 / R6, 2026-11-29): Qwen3.5-0.8B-Base. 24 layers, 3 Gated-DeltaNet layers per
+# gated full-attention layer (6 attention layers: GQA 8Q / 2KV, head_dim 256, partial RoPE 0.25).
+# The checkpoint is a multimodal wrapper; ModelLayer loads its text model (Qwen3_5ForCausalLM).
+model_name: Qwen/Qwen3.5-0.8B-Base
+revision: dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68  # pinned HF commit (downloaded 2026-11-29)
+local_path: models/qwen3_5_0.8b
+
+context_lengths:
+  - 128
+  - 256
+  - 512
+
+bitwidths:
+  - 2
+  - 3
+  - 4
+
+turboquant:
+  default_bitwidth: 4
+  default_stage: full
+  attn_implementation: eager
+  torch_dtype: float16
+
+compatibility:
+  architecture:
+    family: hybrid
+    q_heads: 8
+    kv_heads: 2
+  attention:
+    adapter: qwen3_5_text
+    qk_norm: per_head
+    rope: global
+  state:
+    attention: compressible
+    recurrent: passthrough
+  evaluation:
+    fidelity_attention: supported
+    behavior_identity: supported
+    behavior_turboquant: supported
+    behavior_qjl: supported
+    behavior_rocketkv: supported
+    system: supported
+    total_state_accounting: required

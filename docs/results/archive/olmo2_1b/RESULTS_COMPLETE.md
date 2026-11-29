@@ -1,6 +1,6 @@
 # OLMo 2 1B — Complete Phase-5 Results, Metrics & Logs
 
-> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
+> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
 
 **Generated (UTC):** 2026-08-02T19:37:51.206658+00:00
 **Model:** `allenai/OLMo-2-0425-1B` (`Olmo2ForCausalLM`, MHA 16/16, 16 layers, head_dim 128, FP16, eager attn)
@@ -8,9 +8,9 @@
 **Dataset:** WikiText-2 test, batch=1, contexts `{128,256,512}`
 **Grid:** Identity×3 + TurboQuant×12 + QJL×3 + RocketKV×9 = **27/27 OK, 0 errors**
 **Volumes:** `kv-engine-olmo2` (weights), `kv-engine-results-olmo2` (job JSON)
-**Local raw:** `results/modal_volume_olmo2/`
+**Local raw:** `results/archive/2026-07_legacy_phase5/modal_volume_olmo2/`
 **Bundles:** `results/olmo2_phase5_{baseline,turboquant,qjl,rocketkv}/`
-**Inventory CSV:** `results/olmo2_phase5_inventory.csv`
+**Inventory CSV:** `results/archive/2026-07_legacy_phase5/olmo2_phase5_inventory.csv`
 **Paper:** `docs/research_paper_writeup/conference_101719.tex` §\ref{sec:olmo2}
 
 ## Completeness checklist
@@ -22,7 +22,7 @@
 | Expected filename grid | 27/27 |
 | Section A (tensor/attn/memory) present | PASS |
 | Section B (PPL + throughput) present | PASS |
-| Per-layer attention (16 layers) | **NOT PRESENT in this doc** — `per_layer[16]` exists in the underlying job JSON (`results/olmo2_phase5_*/jobs/*.json`, gitignored) but was never transcribed into per-layer tables here, unlike the Qwen3-1.7B companion (`../qwen3_1.7b/RESULTS_COMPLETE.md`), which does include full per-layer tables. Regenerate from raw JSON via `scripts/export_results_documentation.py` if per-layer detail is needed. |
+| Per-layer attention (16 layers) | **NOT PRESENT in this doc** — `per_layer[16]` exists in the underlying job JSON (`results/archive/2026-07_legacy_phase5/olmo2_phase5_*/jobs/*.json`, gitignored) but was never transcribed into per-layer tables here, unlike the Qwen3-1.7B companion (`../qwen3_1.7b/RESULTS_COMPLETE.md`), which does include full per-layer tables. Regenerate from raw JSON via `scripts/export_results_documentation.py` if per-layer detail is needed. |
 | Timestamps + model_name stamped | PASS |
 
 **QJL numbers below are from the original July 31, 2026 sweep** (`qjl_default_ctx*_ok`, timestamps in the run-log table below). They were **superseded by an August 2026 ProdQJL re-sweep** (Modal `i220485`) that is reflected in [`PHASE5_EVAL_RESULTS.md`](PHASE5_EVAL_RESULTS.md) but was never back-ported into this "complete" doc until now — see the reconciliation note directly above the QJL row in the master table below. Treat the re-swept numbers (PPL 358.7 @ ctx512, attn-cos 0.806) as current; the numbers in this file's table/run-log are the original pre-re-sweep run, kept for historical record.
@@ -141,14 +141,14 @@
 
 | Path | Contents |
 |---|---|
-| `results/modal_volume_olmo2/*.json` | Per-job raw Modal outputs (27) |
-| `results/olmo2_phase5_baseline/` | Identity merged CSV/JSON + jobs/ + manifest |
-| `results/olmo2_phase5_turboquant/` | TurboQuant merged CSV/JSON + jobs/ + manifest |
-| `results/olmo2_phase5_qjl/` | QJL merged CSV/JSON + jobs/ + manifest |
-| `results/olmo2_phase5_rocketkv/` | RocketKV merged CSV/JSON + jobs/ + manifest |
-| `results/olmo2_phase5_summary.json` | Compact numeric summary for paper sync |
-| `results/olmo2_phase5_inventory.csv` | Flat KPI inventory (all metrics) |
+| `results/archive/2026-07_legacy_phase5/modal_volume_olmo2/*.json` | Per-job raw Modal outputs (27) |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_baseline/` | Identity merged CSV/JSON + jobs/ + manifest |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_turboquant/` | TurboQuant merged CSV/JSON + jobs/ + manifest |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_qjl/` | QJL merged CSV/JSON + jobs/ + manifest |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_rocketkv/` | RocketKV merged CSV/JSON + jobs/ + manifest |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_summary.json` | Compact numeric summary for paper sync |
+| `results/archive/2026-07_legacy_phase5/olmo2_phase5_inventory.csv` | Flat KPI inventory (all metrics) |
 | `docs/architecture/MODEL_ARCHITECTURE_MATRIX.md` | Architecture coupling + implementation-history notes |
-| `docs/results/olmo2_1b/PHASE5_EVAL_RESULTS.md` | Condensed tables |
+| `docs/results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md` | Condensed tables |
 | `docs/research_paper_writeup/conference_101719.tex` | IEEE tables §OLMo~2 |
 

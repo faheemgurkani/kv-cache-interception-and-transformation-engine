@@ -38,7 +38,7 @@ def main() -> None:
         "bundles",
         nargs="+",
         type=Path,
-        help="Merged JSON bundle paths (e.g. results/phase5_modal_*/*.json)",
+        help="Merged JSON bundle paths (e.g. results/<bundle>/*.json)",
     )
     parser.add_argument(
         "--context-length",

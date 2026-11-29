@@ -1,34 +1,39 @@
 # Results
 
-> ⚠️ **Historical (2026-11-24).** All Phase-5 bundles listed here (Qwen3-1.7B, OLMo2-1B) and the Gemma3 `gemma3_full_eval_*` bundles were invalidated by the Oct-2026 audit ([`docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md`](../docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md)). Do not cite them. New results will come from the clean-commit grid (R13 in [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)).
+**No valid study results exist yet.** Everything at this level is current work in progress;
+everything stale, superseded or invalid is under [`archive/`](archive/README.md).
+Validity: [`docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md`](../docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md).
+Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
 
-Published **summary** evaluation bundles for the KV Cache Interception and Transformation Engine (KVBench Phase-5 sweeps) live here.
+## Current
+
+| Path | Contents | Status |
+|---|---|---|
+| `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, incomplete (32 of 45 cells); see its README |
+| `audit_verify_b3_20261126T222732Z.*` | R2: Modal verification of audit fixes B3/B8 (Gemma3, ctx 128, clean commit `3523079`) | Verification only, not a study result |
+
+Analyse the pilot with `.venv/bin/python scripts/analyze_rank_transfer.py results/c2_pilot/*/`.
+
+## Archive
 
 | Path | Contents |
 |---|---|
-| `phase5_modal_baseline/` | Qwen3 identity baseline (merged CSV/JSON + `manifest.json`) |
-| `phase5_modal_sweep_128_256_512/` | Qwen3 TurboQuant grid |
-| `phase5_modal_qjl/` | Qwen3 QJL (ProdQJL Aug 2026; invalid — audit B3/B8) |
-| `phase5_modal_qjl_prodqjl/` | Qwen3 QJL ProdQJL re-run bundle (`jobs/`, `logs/`, manifest) |
-| `phase5_modal_rocketkv/` | Qwen3 RocketKV |
-| `olmo2_phase5_qjl/` | OLMo 2 QJL (ProdQJL Aug 2026; invalid — audit B3/B8) |
-| `olmo2_phase5_qjl_prodqjl/` | OLMo 2 QJL ProdQJL re-run bundle |
-| `olmo2_phase5_*` | Other OLMo 2 1B bundles + `olmo2_phase5_summary.json` / inventory CSV |
+| `archive/2026-07_legacy_phase5/` | Qwen3-1.7B / OLMo2-1B Phase-5 bundles and early runs (invalid) |
+| `archive/2026-09_gemma3_pre_audit/` | Gemma3 bundles the Oct-2026 audit was performed on (invalid) |
+| `archive/2026-11_c2_pilot_pre_fix/` | Pilot eviction cells from before the B10–B13 fixes (invalid) |
+| `archive/2026-11-29_modal_i220485_volume_backup/` | Raw backup of the retired `i220485` Modal results volumes, with a per-file `MANIFEST.md` |
 
-Human-readable tables: [`docs/results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md`](../docs/results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md), [`docs/results/olmo2_1b/RESULTS_COMPLETE.md`](../docs/results/olmo2_1b/RESULTS_COMPLETE.md), [`docs/results/qwen3_1.7b/RESULTS_COMPLETE.md`](../docs/results/qwen3_1.7b/RESULTS_COMPLETE.md).
+Legacy human-readable tables: [`docs/results/archive/`](../docs/results/archive/).
 
-## Not tracked in git
+## Git
 
-- `modal_volume/` / `modal_volume_olmo2/` — raw Modal downloads (large)  
-- `modal_volume_qjl_prodqjl_qwen3/` / `modal_volume_qjl_prodqjl_olmo2/` — ProdQJL re-run raw fetches  
-- `qjl_prodqjl_rerun.log` — local orchestration log for the 6-job re-sweep  
-- `**/jobs/` — per-job JSON copies inside bundles (regenerate via fetch + restructure scripts)  
-- Model weights under `models/`  
+Everything under `results/` is gitignored except this README, `archive/README.md` and the
+legacy published summary bundles under `archive/2026-07_legacy_phase5/`
+(`phase5_modal_*`, `olmo2_phase5_*`, without `jobs/`). Pilot and new-grid payloads stay local
+until a clean-commit bundle is published.
 
-Re-fetch from Modal:
+Fetch a results volume (requires the right Modal profile, passed per command):
 
 ```bash
-bash scripts/modal_fetch_results.sh
-python scripts/restructure_modal_results.py          # Qwen3 volume
-python scripts/restructure_olmo2_modal_results.py    # OLMo2 volume
+mkdir -p results/<dest> && MODAL_PROFILE=<profile> .venv/bin/python -m modal volume get <volume> / results/<dest>/ --force
 ```

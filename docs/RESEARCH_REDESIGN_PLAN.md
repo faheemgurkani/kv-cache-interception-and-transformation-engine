@@ -44,7 +44,7 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked · ⤵ supers
 | **R9** | Claimed-vs-realized savings table (nominal KV ratio vs total-state ratio) | 🟡 | Engine E6; metrics exist in `eval/fidelity/memory.py`, no table/export |
 | **R10** | Calibration-cost break-even calculation | ❌ | Engine E7; `eval/cost/` has the inputs |
 | **R11** | Grid design: configs × budgets × seeds (Phase 8 un-frozen) | ❌ | Engine E8 + `configs/modal_sweeps.yaml` presets |
-| **R12** | C2 pilot: 3 architectures × 4 compressors × 3 seeds at 2K | 🟡 blocked, 32 of 45 cells valid | Design frozen in [reframe doc §5.2](RESEARCH_REFRAME_AND_PRIOR_ART.md#52-c2-pilot-design-r12-frozen-2026-11-25); preset `c2_pilot`; account `i220485`. Seed 0 exposed audit B10–B13, which invalidated all pre-fix SnapKV / RocketKV cells. On 2026-11-27 the `i220485` Modal workspace was disabled mid-run, killing the remaining jobs. Valid cells are kept locally in `results/c2_pilot/` (gitignored, exploratory; see its README). Missing: Qwen3 TurboQuant s1–2, Palu s1–2; Falcon-H1 TurboQuant s0–2, SnapKV s1–2, RocketKV s0–2; Gemma3 TurboQuant s2. No ranking analysis is possible until these exist. Exploratory only |
+| **R12** | C2 pilot: 3 architectures × 4 compressors × 3 seeds at 2K | 🟡 blocked, 32 of 45 cells valid | Design frozen in [reframe doc §5.2](RESEARCH_REFRAME_AND_PRIOR_ART.md#52-c2-pilot-design-r12-frozen-2026-11-25); preset `c2_pilot`; account `i220485`. Seed 0 exposed audit B10–B13, which invalidated all pre-fix SnapKV / RocketKV cells. On 2026-11-27 the `i220485` Modal workspace was disabled mid-run, killing the remaining jobs. Valid cells are kept locally in `results/c2_pilot/` (gitignored, exploratory; see its README); a full volume backup on 2026-11-29 confirmed no further valid cell finished. The remaining cells run on a new Modal account after the checks in [`REPRODUCIBILITY.md` §11](reproducibility/REPRODUCIBILITY.md#moving-to-a-new-modal-account-lessons-from-i220485-2026-11-29). Missing: Qwen3 TurboQuant s1–2, Palu s1–2; Falcon-H1 TurboQuant s0–2, SnapKV s1–2, RocketKV s0–2; Gemma3 TurboQuant s2. No ranking analysis is possible until these exist. Exploratory only |
 | **R13** | Full clean-commit grid (5–6 models) | ❌ | Needs R2, R4, R5, R6, R11; only when the user explicitly approves a full sweep |
 | **R14** | Real long-context retrieval task (RULER/NIAH-style) | 🟡 | Synthetic needle task exists (`eval/behavior/retrieval.py`); needs ≥ 2K and a RULER-style variant |
 | **R15** | Bibliography: add 2025–2026 competitors | 🟡 | Survey done (reframe doc §7–8); `reference.bib` lacks Rethinking, SCBench, KVPress, KV-CoRE, KVDiagnosis, Marconi, KVzip, Hold Onto That Thought, Oaken, RIFT, JSSA, EdgeLLM-Nano, Shin. 46 PDFs in `literature/papers/` |
@@ -457,10 +457,10 @@ Phases **5**, **8**, **11**, **12**, and **13:** no paper changes (flagged not p
 | Taxonomy table | `compressors/taxonomy.py` `METHOD_TAXONOMY` |
 | Pareto optimal set | `python scripts/analyze_pareto.py … --context-length 512` → `pareto_ctx512.json` |
 | Cross-dim correlations | `python scripts/analyze_cross_dim.py … --context-length 512` → `correlations_ctx512.json` |
-| Trade-off figure | `results/cross_dim/plot_tradeoff_ctx512.pdf` (Phase 25); Pareto: `plot_pareto_ctx512.pdf` (Phase 9/F7) |
+| Trade-off figure | `results/archive/2026-07_legacy_phase5/cross_dim/plot_tradeoff_ctx512.pdf` (Phase 25); Pareto: `plot_pareto_ctx512.pdf` (Phase 9/F7) |
 | Method benchmark table | `python scripts/export_method_benchmark_table.py` → `method_benchmark_dimensions.csv` (Phase 27) |
 | Hardware + VRAM/GPU util | `result.to_dict()["hardware"]`, `system.peak_memory`, `system.gpu_utilization`; Modal merge CSV |
-| Result numbers | `results/phase5_modal_*`, `results/olmo2_phase5_*` (or post-rewrite bundles) |
+| Result numbers | `results/archive/2026-07_legacy_phase5/phase5_modal_*`, `results/archive/2026-07_legacy_phase5/olmo2_phase5_*` (or post-rewrite bundles) |
 
 ### Minimal vs full paper update (choose at rewrite time)
 
@@ -1077,7 +1077,7 @@ Identify **Pareto-optimal methods** across:
 
 This makes your results much more analytical.
 
-**Code:** `eval/pareto/analysis.py` · `eval/pareto/plot.py` · **CLI:** `python scripts/analyze_pareto.py results/phase5_modal_*/*.json --context-length 512` · **Reporter:** `ResultReporter.save_pareto()` · **Tests:** `tests/test_pareto_analysis.py`
+**Code:** `eval/pareto/analysis.py` · `eval/pareto/plot.py` · **CLI:** `python scripts/analyze_pareto.py results/archive/2026-07_legacy_phase5/phase5_modal_*/*.json --context-length 512` · **Reporter:** `ResultReporter.save_pareto()` · **Tests:** `tests/test_pareto_analysis.py`
 
 ### Paper change log — when, why, what
 
@@ -2306,7 +2306,7 @@ Answers the Phase 23 question: **which metrics actually predict real inference p
 
 | Artifact | Path | Paper use |
 | -------- | ---- | --------- |
-| Correlation export | `results/cross_dim/correlations_ctx512.json` | Appendix table or Discussion footnote |
+| Correlation export | `results/archive/2026-07_legacy_phase5/cross_dim/correlations_ctx512.json` | Appendix table or Discussion footnote |
 | Pearson bar chart | `plot_correlation_ctx512.pdf` | Optional appendix figure |
 | CLI | `scripts/analyze_cross_dim.py` | Reproducibility appendix command |
 | Reporter hook | `ResultReporter.save_cross_dim(results)` | Post-sweep automation |
@@ -2491,7 +2491,7 @@ This communicates **no config dominates all three axes** more directly than a si
 | **Calibration prose** | TurboQuant Lloyd-Max on Gaussian samples (L181) | `TurboQuantCompressor.offline_cost_metadata()` + export |
 | **QJL/RocketKV** | “calibration-free” implied | Explicit `calibration_required=False` in JSON |
 | **Stateful** | Not discussed | `stateful=True` when plug-in has `reset_state` |
-| **Comparison table** | **Missing** | `results/method_benchmark_dimensions.csv` (static plug-ins) or per-job JSON |
+| **Comparison table** | **Missing** | `results/archive/2026-07_legacy_phase5/method_benchmark_dimensions.csv` (static plug-ins) or per-job JSON |
 
 ### Paper change log — section by section (`conference_101719.tex`)
 

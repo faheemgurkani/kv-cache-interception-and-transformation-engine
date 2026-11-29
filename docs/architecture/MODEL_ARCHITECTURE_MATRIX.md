@@ -12,11 +12,11 @@ Which models this engine has been pointed at, what their KV-cache architecture a
 
 > **2026-11-24.** Under the adopted reframe ([`../RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md)) the study runs on the shortlist below plus a planned Gated-DeltaNet hybrid. "Fully supported" means compatibility gates and reference tests pass, **not** that valid results exist: none do yet (Oct-2026 audit). Engine work items E2–E4 and model status: [`../ENGINE_AND_EVALUATION_FRAMEWORKS_REDESIGN_PLAN.md` → Part 0](../ENGINE_AND_EVALUATION_FRAMEWORKS_REDESIGN_PLAN.md#part-0--post-audit-status-and-reframe-engine-work-2026-11-24).
 
-**`models/legacy/`** — legacy checkpoints. **Correction (2026-11-24):** the legacy Phase-5 results ran on `qwen3_1.7b` and on **OLMo-2-0425-1B** (= the shortlist's `models/olmo2_1b`, per `results/olmo2_phase5_summary.json`), **not** on `olmo1b`. All of those results are invalidated by the Oct-2026 audit.
+**`models/legacy/`** — legacy checkpoints. **Correction (2026-11-24):** the legacy Phase-5 results ran on `qwen3_1.7b` and on **OLMo-2-0425-1B** (= the shortlist's `models/olmo2_1b`, per `results/archive/2026-07_legacy_phase5/olmo2_phase5_summary.json`), **not** on `olmo1b`. All of those results are invalidated by the Oct-2026 audit.
 
 | Model | Architecture | Role |
 |---|---|---|
-| `qwen3_1.7b` | GQA (16Q/8KV) | Default in `configs/model.yaml`. Legacy Phase-5 numbers (historical, invalid): [`../results/qwen3_1.7b/`](../results/qwen3_1.7b/). Not in the reframe grid (Qwen3-0.6B covers GQA). |
+| `qwen3_1.7b` | GQA (16Q/8KV) | Default in `configs/model.yaml`. Legacy Phase-5 numbers (historical, invalid): [`../results/archive/qwen3_1.7b/`](../results/archive/qwen3_1.7b/). Not in the reframe grid (Qwen3-0.6B covers GQA). |
 | `olmo1b` | MHA (16Q/16KV), pre-norm, tied embeddings, 2024 generation | `allenai/OLMo-1B-hf`. Was the shortlist's MHA slot until the 2026-08-20 swap to `olmo2_1b`; no published results ran on it. |
 
 **`models/` (top level)** — the 5-model architecture-matrix shortlist, one representative per KV-cache family:
@@ -67,7 +67,7 @@ python scripts/restructure_olmo2_modal_results.py
 
 Also touched: `configs/modal.yaml` (volumes `kv-engine-olmo2`/`kv-engine-results-olmo2`), `modal_app/worker.py` (dynamic `_model_dir()` from `local_path` basename).
 
-**Phase-5 status (historical):** 27/27 Modal jobs OK (Identity×3 + TurboQuant×12 + QJL×3 + RocketKV×9) — full results in [`../results/olmo2_1b/`](../results/olmo2_1b/).
+**Phase-5 status (historical):** 27/27 Modal jobs OK (Identity×3 + TurboQuant×12 + QJL×3 + RocketKV×9) — full results in [`../results/archive/olmo2_1b/`](../results/archive/olmo2_1b/).
 
 ## Engine adoption and transformation plan (ranked)
 

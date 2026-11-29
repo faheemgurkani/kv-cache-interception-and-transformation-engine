@@ -7,7 +7,7 @@ any number of models. Each payload must carry ``behavior.task_quality.token_nlls
 ``job.eval_seed``.
 
 Usage:
-  .venv/bin/python scripts/analyze_rank_transfer.py results/c2_pilot_*/ --output results/c2_pilot_analysis
+  .venv/bin/python scripts/analyze_rank_transfer.py results/c2_pilot/*/ --output results/c2_pilot_analysis
 """
 
 from __future__ import annotations

@@ -76,7 +76,7 @@ The historical RoPE crash documented below (2026-08-21 probe) is **resolved**.
 | TTFT (ms) | 45.26 | 47.63 |
 | end-to-end latency (ms) | 3788.0 | 3696.4 |
 
-(Identity compressor is a correctness/plumbing check, not a compression result — ratio 1.0× and near-1.0 cosine values are expected and confirm the pipeline round-trips correctly for both models. The interesting numbers for these two models are already published in [`../qwen3_1.7b/`](../qwen3_1.7b/) and [`../olmo2_1b/`](../olmo2_1b/) at the legacy models' full context-length/compressor grid — this run is scoped to confirming the *shortlist* checkpoints specifically plumb through cleanly, at a fast ctx=128 identity smoke-test, not to replace those larger sweeps.)
+(Identity compressor is a correctness/plumbing check, not a compression result — ratio 1.0× and near-1.0 cosine values are expected and confirm the pipeline round-trips correctly for both models. The interesting numbers for these two models are already published in [`../qwen3_1.7b/`](../archive/qwen3_1.7b/) and [`../olmo2_1b/`](../archive/olmo2_1b/) at the legacy models' full context-length/compressor grid — this run is scoped to confirming the *shortlist* checkpoints specifically plumb through cleanly, at a fast ctx=128 identity smoke-test, not to replace those larger sweeps.)
 
 **FIDELITY, BEHAVIOR, and SYSTEM all completed** for both models — this is real, current, evidence-based confirmation that `olmo2_1b`/`qwen3_0.6b` are fully supported end to end by the current engine, not just an inference from adapter-code inspection.
 

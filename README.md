@@ -50,7 +50,7 @@ Almost all KV-compression evaluations use dense GQA transformers at 7–8B and i
 | QJL | `qjl_default` | 359 | 43× | 1.85× | 0.58 |
 | RocketKV | `rocketkv_r256` | 8.77 | **1.05×** | **1.99×** | 14.76 |
 
-**Historical takeaway (pre-audit, superseded):** these runs suggested that offline fidelity did not predict online quality and that rankings could flip between GQA and MHA. The first claim is now treated as conditional (published work reports both outcomes); the second motivates the cross-architecture study above. Historical tables: [docs/results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md](docs/results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md), [docs/results/olmo2_1b/RESULTS_COMPLETE.md](docs/results/olmo2_1b/RESULTS_COMPLETE.md).
+**Historical takeaway (pre-audit, superseded):** these runs suggested that offline fidelity did not predict online quality and that rankings could flip between GQA and MHA. The first claim is now treated as conditional (published work reports both outcomes); the second motivates the cross-architecture study above. Historical tables: [docs/results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md](docs/results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md), [docs/results/archive/olmo2_1b/RESULTS_COMPLETE.md](docs/results/archive/olmo2_1b/RESULTS_COMPLETE.md).
 
 ## Compressors (plug-ins)
 
@@ -150,9 +150,9 @@ Record `git rev-parse HEAD` when citing results. Use `--no-resume` on Modal afte
 | [SLM_COMPATIBILITY.md](docs/architecture/SLM_COMPATIBILITY.md) | Historical: original 6-candidate SLM compatibility probe |
 | [METHODOLOGY.md](docs/methodology/METHODOLOGY.md) | Experimental methodology |
 | [MATHEMATICS_AND_ALGORITHMS.md](docs/methodology/MATHEMATICS_AND_ALGORITHMS.md) | Equations and pseudocode |
-| [PHASE5_EVAL_RESULTS.md](docs/results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Qwen3-1.7B Phase-5 summary (historical; invalidated by audit) |
-| [RESULTS_COMPLETE.md](docs/results/qwen3_1.7b/RESULTS_COMPLETE.md) | Qwen3-1.7B full metrics (historical; invalidated by audit) |
-| [OLMo2 RESULTS_COMPLETE.md](docs/results/olmo2_1b/RESULTS_COMPLETE.md) | OLMo 2 full metrics + logs (historical; invalidated by audit) |
+| [PHASE5_EVAL_RESULTS.md](docs/results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Qwen3-1.7B Phase-5 summary (historical; invalidated by audit) |
+| [RESULTS_COMPLETE.md](docs/results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Qwen3-1.7B full metrics (historical; invalidated by audit) |
+| [OLMo2 RESULTS_COMPLETE.md](docs/results/archive/olmo2_1b/RESULTS_COMPLETE.md) | OLMo 2 full metrics + logs (historical; invalidated by audit) |
 | [shortlist_5model_eval/](docs/results/shortlist_5model_eval/) | Engine-compatibility runs against the 5-model shortlist (plumbing checks, not study results) |
 | [REPRODUCIBILITY.md](docs/reproducibility/REPRODUCIBILITY.md) | Reproduction guide (local + Modal) |
 | [ROADMAP.md](ROADMAP.md) | Planned work |

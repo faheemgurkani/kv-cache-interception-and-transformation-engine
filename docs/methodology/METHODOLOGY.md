@@ -2,7 +2,7 @@
 
 Complete methodology for the **KV Cache Interception and Transformation Engine**: system architecture, compression plug-ins, online inference paths, and evaluation protocol. Verified against the implementation in `framework/`, `compressors/`, `quantizers/`, and `eval/`.
 
-Equations: [MATHEMATICS_AND_ALGORITHMS.md](MATHEMATICS_AND_ALGORITHMS.md) · Results: [Qwen3-1.7B](../results/qwen3_1.7b/RESULTS_COMPLETE.md) · [OLMo2-1B](../results/olmo2_1b/RESULTS_COMPLETE.md) · Reproduce: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md)
+Equations: [MATHEMATICS_AND_ALGORITHMS.md](MATHEMATICS_AND_ALGORITHMS.md) · Results: [Qwen3-1.7B](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) · [OLMo2-1B](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) · Reproduce: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md)
 
 ---
 
@@ -379,7 +379,7 @@ After sweeps, compute non-dominated trade-offs from job JSON or `EvaluationResul
 | **2D (paper figure)** | max compression ratio vs min `log10(PPL / baseline)` | `compute_frontier_2d()` — matches `plot_pareto.pdf` |
 | **3D** | + max tokens/sec | `compute_pareto_frontier()` with quality / memory / speed |
 
-**CLI:** `python scripts/analyze_pareto.py results/phase5_modal_baseline/*.json results/phase5_modal_sweep_128_256_512/*.json --context-length 512 --output-dir results/pareto`
+**CLI:** `python scripts/analyze_pareto.py results/archive/2026-07_legacy_phase5/phase5_modal_baseline/*.json results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/*.json --context-length 512 --output-dir results/pareto`
 
 **Reporter:** `ResultReporter.save_pareto(results, context_length=512)` writes `pareto_ctx512.json` and `plot_pareto_ctx512.pdf`.
 
@@ -406,10 +406,10 @@ Compute Pearson correlations across metric axes and export trade-off figures fro
 
 ```bash
 python scripts/analyze_cross_dim.py \
-  results/phase5_modal_baseline/*.json \
-  results/phase5_modal_sweep_128_256_512/*.json \
-  results/phase5_modal_qjl/*.json \
-  results/phase5_modal_rocketkv/*.json \
+  results/archive/2026-07_legacy_phase5/phase5_modal_baseline/*.json \
+  results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/*.json \
+  results/archive/2026-07_legacy_phase5/phase5_modal_qjl/*.json \
+  results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/*.json \
   --context-length 512 --exclude-identity \
   --output-dir results/cross_dim
 ```
@@ -456,7 +456,7 @@ Every run exports a top-level `hardware` block (`EvaluationResult.hardware`) plu
 
 Parallelism: one Modal GPU per job (`eval_worker.spawn_map`). Within-job PPL is sequential by design.
 
-Result bundles: `results/phase5_modal_*/` with `jobs/*.json`, merged CSV/JSON, `manifest.json`.
+Result bundles: `results/archive/2026-07_legacy_phase5/phase5_modal_*/` with `jobs/*.json`, merged CSV/JSON, `manifest.json`.
 
 ---
 

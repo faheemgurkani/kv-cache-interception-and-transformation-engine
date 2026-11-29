@@ -1,6 +1,6 @@
 # Complete Evaluation Results
 
-> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
+> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
 
 Auto-generated from Phase 5 Modal bundles. Regenerate:
 
@@ -12,9 +12,9 @@ Generated: 2026-07-07 14:03:43 UTC
 
 Model: **Qwen3-1.7B** · Dataset: **WikiText-2 test** · GPU: **Modal A10G** · Contexts: **128 / 256 / 512**.
 
-Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [REPRODUCIBILITY.md](../../reproducibility/REPRODUCIBILITY.md).
+Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [REPRODUCIBILITY.md](../../../reproducibility/REPRODUCIBILITY.md).
 
-**OLMo~2 1B companion sweep (27/27 OK):** [RESULTS_COMPLETE.md](../olmo2_1b/RESULTS_COMPLETE.md) · [PHASE5_EVAL_RESULTS.md](../olmo2_1b/PHASE5_EVAL_RESULTS.md) · architecture notes: [MODEL_ARCHITECTURE_MATRIX.md](../../architecture/MODEL_ARCHITECTURE_MATRIX.md).
+**OLMo~2 1B companion sweep (27/27 OK):** [RESULTS_COMPLETE.md](../olmo2_1b/RESULTS_COMPLETE.md) · [PHASE5_EVAL_RESULTS.md](../olmo2_1b/PHASE5_EVAL_RESULTS.md) · architecture notes: [MODEL_ARCHITECTURE_MATRIX.md](../../../architecture/MODEL_ARCHITECTURE_MATRIX.md).
 
 ---
 
@@ -25,7 +25,7 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 - sweep_id: `phase5_modal_baseline`
 - jobs_ok: 3 / 3
 - completed_at_utc: 2026-07-04T18:58:54Z
-- merged_csv: `results/phase5_modal_baseline/phase5_modal_baseline_20260705T202532Z.csv`
+- merged_csv: `results/archive/2026-07_legacy_phase5/phase5_modal_baseline/phase5_modal_baseline_20260705T202532Z.csv`
 
 ### Full job table — `phase5_modal_baseline_20260705T202532Z.csv`
 
@@ -37,9 +37,9 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 
 ### Per-job JSON stems
 
-- `results/phase5_modal_baseline/jobs/identity_baseline_ctx128_bna_na.json`
-- `results/phase5_modal_baseline/jobs/identity_baseline_ctx256_bna_na.json`
-- `results/phase5_modal_baseline/jobs/identity_baseline_ctx512_bna_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_baseline/jobs/identity_baseline_ctx128_bna_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_baseline/jobs/identity_baseline_ctx256_bna_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_baseline/jobs/identity_baseline_ctx512_bna_na.json`
 
 ### Per-layer attention fidelity (Section A)
 
@@ -153,7 +153,7 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 - modal_app_url: https://modal.com/apps/faheemgurkani/main/ap-ek9dIxujlrECcfFaOa3ok3
 - jobs_ok: 12 / 12
 - completed_at_utc: 2026-07-04T18:58:54Z
-- merged_csv: `results/phase5_modal_sweep_128_256_512/phase5_modal_sweep_128_256_512_20260705T202532Z.csv`
+- merged_csv: `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/phase5_modal_sweep_128_256_512_20260705T202532Z.csv`
 
 ### Full job table — `phase5_modal_sweep_128_256_512_20260705T202532Z.csv`
 
@@ -174,18 +174,18 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 
 ### Per-job JSON stems
 
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx128_b2_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx256_b2_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx512_b2_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx128_b3_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx256_b3_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx512_b3_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx128_b4_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx256_b4_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx512_b4_full.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx128_b4_wht_quant.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx256_b4_wht_quant.json`
-- `results/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx512_b4_wht_quant.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx128_b2_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx256_b2_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b2_ctx512_b2_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx128_b3_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx256_b3_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b3_ctx512_b3_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx128_b4_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx256_b4_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_full_b4_ctx512_b4_full.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx128_b4_wht_quant.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx256_b4_wht_quant.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/jobs/tq_mse_b4_ctx512_b4_wht_quant.json`
 
 ### Per-layer attention fidelity (Section A)
 
@@ -596,7 +596,7 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 - modal_app_url: https://modal.com/apps/faheemgurkani/main/ap-LDOu0QHLjrRrwtZriSfh9d
 - jobs_ok: 3 / 3
 - completed_at_utc: 2026-07-05T20:25:32Z
-- merged_csv: `results/phase5_modal_qjl/phase5_modal_qjl_20260705T202532Z.csv`
+- merged_csv: `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/phase5_modal_qjl_20260705T202532Z.csv`
 
 ### Full job table — `phase5_modal_qjl_20260705T202532Z.csv`
 
@@ -608,9 +608,9 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 
 ### Per-job JSON stems
 
-- `results/phase5_modal_qjl/jobs/qjl_default_ctx128_b1_na.json`
-- `results/phase5_modal_qjl/jobs/qjl_default_ctx256_b1_na.json`
-- `results/phase5_modal_qjl/jobs/qjl_default_ctx512_b1_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/jobs/qjl_default_ctx128_b1_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/jobs/qjl_default_ctx256_b1_na.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/jobs/qjl_default_ctx512_b1_na.json`
 
 ### Per-layer attention fidelity (Section A)
 
@@ -724,7 +724,7 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 - modal_app_url: https://modal.com/apps/faheemgurkani/main/ap-NH3Yv40wIlAi72wq5njPbb
 - jobs_ok: 9 / 9
 - completed_at_utc: 2026-07-05T20:25:50Z
-- merged_csv: `results/phase5_modal_rocketkv/phase5_modal_rocketkv_20260705T202549Z.csv`
+- merged_csv: `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/phase5_modal_rocketkv_20260705T202549Z.csv`
 
 ### Full job table — `phase5_modal_rocketkv_20260705T202549Z.csv`
 
@@ -742,15 +742,15 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 
 ### Per-job JSON stems
 
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx128_b1024_hsa1024_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx256_b1024_hsa1024_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx512_b1024_hsa1024_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx128_b256_hsa256_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx256_b256_hsa256_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx512_b256_hsa256_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx128_b512_hsa512_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx256_b512_hsa512_ws32.json`
-- `results/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx512_b512_hsa512_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx128_b1024_hsa1024_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx256_b1024_hsa1024_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r1024_ctx512_b1024_hsa1024_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx128_b256_hsa256_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx256_b256_hsa256_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r256_ctx512_b256_hsa256_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx128_b512_hsa512_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx256_b512_hsa512_ws32.json`
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/jobs/rocketkv_r512_ctx512_b512_hsa512_ws32.json`
 
 ### Per-layer attention fidelity (Section A)
 
@@ -1055,39 +1055,39 @@ Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [
 
 ## Log inventory
 
-- `results/phase5_modal_qjl/logs/local_sweep_sync_client.log` (6.7 KB)
-- `results/phase5_modal_qjl/logs/modal_app_ap-Pck6cN9lPU80IfFCb4waT2.log` (5.4 KB)
-- `results/phase5_modal_rocketkv/logs/local_sweep_sync_client.log` (16.6 KB)
-- `results/phase5_modal_rocketkv/logs/modal_app_ap-ZCFcYJgwGzBb7ZpLWBViLV.log` (6.3 KB)
-- `results/phase5_modal_sweep_128_256_512/logs/local_sweep_sync_client.log` (25.0 KB)
-- `results/phase5_modal_sweep_128_256_512/logs/modal_app_ap-ek9dIxujlrECcfFaOa3ok3.log` (34.1 KB)
-- `results/sweep_logs/phase5_full_sweep.log` (3.2 KB)
-- `results/sweep_logs/test_128.log` (3.3 KB)
-- `results/sweep_logs/test_128_v2.log` (3.1 KB)
-- `results/sweep_logs/test_128_v3.log` (2.5 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/logs/local_sweep_sync_client.log` (6.7 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/logs/modal_app_ap-Pck6cN9lPU80IfFCb4waT2.log` (5.4 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/logs/local_sweep_sync_client.log` (16.6 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/logs/modal_app_ap-ZCFcYJgwGzBb7ZpLWBViLV.log` (6.3 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/logs/local_sweep_sync_client.log` (25.0 KB)
+- `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512/logs/modal_app_ap-ek9dIxujlrECcfFaOa3ok3.log` (34.1 KB)
+- `results/archive/2026-07_legacy_phase5/sweep_logs/phase5_full_sweep.log` (3.2 KB)
+- `results/archive/2026-07_legacy_phase5/sweep_logs/test_128.log` (3.3 KB)
+- `results/archive/2026-07_legacy_phase5/sweep_logs/test_128_v2.log` (3.1 KB)
+- `results/archive/2026-07_legacy_phase5/sweep_logs/test_128_v3.log` (2.5 KB)
 
 ## Failed / out-of-scope jobs (`.error.json` on Modal volume)
 
-- `results/modal_volume/identity_baseline_ctx16384_bna_na.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 9.50 GiB is free. Proc
-- `results/modal_volume/identity_baseline_ctx32768_bna_na.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
-- `results/modal_volume/identity_baseline_ctx8192_bna_na.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 1.64 GiB is free. Proce
-- `results/modal_volume/qjl_default_ctx128_b1_na.error.json` — Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!
-- `results/modal_volume/qjl_default_ctx512_b1_na.error.json` — QJLCompressor.reconstruction_error() got an unexpected keyword argument 'layer'
-- `results/modal_volume/rocketkv/rocketkv_r50_ctx128_r50_ws32_k64.error.json` — The size of tensor a (33) must match the size of tensor b (34) at non-singleton dimension 3
-- `results/modal_volume/rocketkv_r256_ctx512_b256_hsa256_ws32.error.json` — The size of tensor a (139) must match the size of tensor b (136) at non-singleton dimension 3
-- `results/modal_volume/rocketkv_r50_ctx128_r50_ws32_k64.error.json` — The size of tensor a (33) must match the size of tensor b (34) at non-singleton dimension 3
-- `results/modal_volume/tq_full_b2_ctx16384_b2_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.15 GiB is free. Proc
-- `results/modal_volume/tq_full_b2_ctx32768_b2_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
-- `results/modal_volume/tq_full_b2_ctx8192_b2_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 3.50 GiB is free. Proce
-- `results/modal_volume/tq_full_b3_ctx16384_b3_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 9.41 GiB is free. Proc
-- `results/modal_volume/tq_full_b3_ctx32768_b3_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.22 GiB is free. Proc
-- `results/modal_volume/tq_full_b3_ctx8192_b3_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 157.44 MiB is free. Pro
-- `results/modal_volume/tq_full_b4_ctx16384_b4_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 9.71 GiB is free. Proc
-- `results/modal_volume/tq_full_b4_ctx32768_b4_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
-- `results/modal_volume/tq_full_b4_ctx8192_b4_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 1.41 GiB is free. Proce
-- `results/modal_volume/tq_mse_b4_ctx16384_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.22 GiB is free. Proc
-- `results/modal_volume/tq_mse_b4_ctx32768_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 15.71 GiB is free. Pro
-- `results/modal_volume/tq_mse_b4_ctx8192_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 1.50 GiB is free. Proce
+- `results/archive/2026-07_legacy_phase5/modal_volume/identity_baseline_ctx16384_bna_na.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 9.50 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/identity_baseline_ctx32768_bna_na.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
+- `results/archive/2026-07_legacy_phase5/modal_volume/identity_baseline_ctx8192_bna_na.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 1.64 GiB is free. Proce
+- `results/archive/2026-07_legacy_phase5/modal_volume/qjl_default_ctx128_b1_na.error.json` — Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!
+- `results/archive/2026-07_legacy_phase5/modal_volume/qjl_default_ctx512_b1_na.error.json` — QJLCompressor.reconstruction_error() got an unexpected keyword argument 'layer'
+- `results/archive/2026-07_legacy_phase5/modal_volume/rocketkv/rocketkv_r50_ctx128_r50_ws32_k64.error.json` — The size of tensor a (33) must match the size of tensor b (34) at non-singleton dimension 3
+- `results/archive/2026-07_legacy_phase5/modal_volume/rocketkv_r256_ctx512_b256_hsa256_ws32.error.json` — The size of tensor a (139) must match the size of tensor b (136) at non-singleton dimension 3
+- `results/archive/2026-07_legacy_phase5/modal_volume/rocketkv_r50_ctx128_r50_ws32_k64.error.json` — The size of tensor a (33) must match the size of tensor b (34) at non-singleton dimension 3
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b2_ctx16384_b2_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.15 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b2_ctx32768_b2_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b2_ctx8192_b2_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 3.50 GiB is free. Proce
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b3_ctx16384_b3_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 9.41 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b3_ctx32768_b3_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.22 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b3_ctx8192_b3_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 157.44 MiB is free. Pro
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b4_ctx16384_b4_full.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 9.71 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b4_ctx32768_b4_full.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 15.41 GiB is free. Pro
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_full_b4_ctx8192_b4_full.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 1.41 GiB is free. Proce
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_mse_b4_ctx16384_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 16.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 8.22 GiB is free. Proc
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_mse_b4_ctx32768_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 23.55 GiB of which 15.71 GiB is free. Pro
+- `results/archive/2026-07_legacy_phase5/modal_volume/tq_mse_b4_ctx8192_b4_wht_quant.error.json` — CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 1.50 GiB is free. Proce
 
 ---
 

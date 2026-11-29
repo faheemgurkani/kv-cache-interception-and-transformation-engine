@@ -2,7 +2,7 @@
 
 How to reproduce **KV Cache Interception and Transformation Engine** evaluations from scratch — locally (smoke / dev) or on Modal (full Phase 5 sweeps).
 
-Related: [SYSTEM_DESIGN.md](../architecture/SYSTEM_DESIGN.md) · [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/olmo2_1b/PHASE5_EVAL_RESULTS.md)
+Related: [SYSTEM_DESIGN.md](../architecture/SYSTEM_DESIGN.md) · [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md)
 
 ---
 
@@ -63,7 +63,7 @@ Pin that SHA in papers / issue reports so others can check out the same code.
 |---|---|
 | macOS | `fast-hadamard-transform` often fails to build — skip it; TurboQuant uses scipy WHT fallback |
 | Local CPU/MPS | Good for smoke tests; PPL/throughput differ from Modal CUDA |
-| Modal | Recommended for Phase 5 numbers in [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) |
+| Modal | Recommended for Phase 5 numbers in [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) |
 
 ---
 
@@ -301,7 +301,7 @@ Each job JSON includes:
 
 Older bundles (before the FIDELITY/BEHAVIOR/SYSTEM redesign) instead use `section_a_fidelity` / `section_b_inference` keys; `modal_app/merge.py` and `scripts/export_results_documentation.py` read both shapes so historical archives still merge and regenerate docs correctly.
 
-Published tables: [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/olmo2_1b/PHASE5_EVAL_RESULTS.md). Raw bundles are gitignored; regenerate via Modal steps above.
+Published tables: [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md). Raw bundles are gitignored; regenerate via Modal steps above.
 
 ---
 
@@ -391,6 +391,23 @@ Workers mount repo at `/root/kv-cache-engine`; configs resolved via `KV_PROJECT_
 - FIDELITY uses windowed QK fidelity (512 tokens) to avoid OOM at long ctx on A10G.
 - Eager attention required (same as local).
 
+### Moving to a new Modal account (lessons from `i220485`, 2026-11-29)
+
+The `i220485` results volumes were backed up to `results/archive/2026-11-29_modal_i220485_volume_backup/` (per-file verdicts in its `MANIFEST.md`) before that account was retired. Check each item on the new account before any 2K job:
+
+| # | Check | Why (what went wrong before) |
+|---|---|---|
+| 1 | Pass the profile per command: `MODAL_PROFILE=<p> KV_MODAL_PROFILE=<p>`. Never `modal profile activate` | Another terminal runs a different account; the guard (`modal_assert_profile.py`, `REQUIRED_MODAL_PROFILE`) must see the intended one, inside the container too (M1) |
+| 2 | Call Modal as `.venv/bin/python -m modal` | The `.venv/bin/*` launchers still point at the repo's old folder name and fail; `resolve_modal` in the shell scripts can then fall back to a system Python |
+| 3 | Create `huggingface-secret` (`HF_TOKEN`) | Gemma3 is gated |
+| 4 | Run `ensure_model` per model config, then confirm the HF revision: Qwen3-0.6B `c1899de2…`, Falcon-H1-0.5B `59fb76e8…`, Gemma3-270M `9b0cfec8…`; WikiText `b08601e0…` | `ensure_model` downloads HF `main` without a revision pin; the pilot cells were produced on these revisions |
+| 5 | Pin one exact GPU model, or check `hardware.device_name` and keep each model's identity and compressed cells on the same device | `gpu: a10g` was served as both A10 and A10G; fp16 identity baselines differ by up to 0.007 nats between them |
+| 6 | Check the spend limit / credit before launching, and launch the longest jobs first | The `i220485` workspace was disabled mid-run on 2026-11-27, killing the remaining jobs |
+| 7 | Keep the 2K timeouts (Qwen3 6 h, Falcon-H1 8 h) | At 2K, TurboQuant took 160 min and Palu 173 min on Qwen3; Falcon-H1 TurboQuant exceeded 3 h |
+| 8 | Launch from a clean commit; pass `--no-resume` after any metric-affecting change | Results resume by file stem; stale pre-fix files on a volume would otherwise be reused (B10–B13) |
+| 9 | Smoke-test identity plus one compressor per model at ctx 128 before 2K | Catches setup errors in minutes rather than hours |
+| 10 | Fetch with `volume get <vol> / <existing-dir>/` | If the destination is not an existing directory, every file is written to the same path and only one survives |
+
 ### References
 
 - [Modal GPU](https://modal.com/docs/guide/gpu) · [spawn_map](https://modal.com/docs/guide/scale) · [Volumes](https://modal.com/docs/guide/volumes)
@@ -403,10 +420,10 @@ Workers mount repo at `/root/kv-cache-engine`; configs resolved via `KV_PROJECT_
 |---|---|
 | [METHODOLOGY.md](../methodology/METHODOLOGY.md) | System design + compression + eval protocol |
 | [MATHEMATICS_AND_ALGORITHMS.md](../methodology/MATHEMATICS_AND_ALGORITHMS.md) | Equations and pseudocode |
-| [Qwen3-1.7B RESULTS_COMPLETE.md](../results/qwen3_1.7b/RESULTS_COMPLETE.md) | Every Phase 5 metric, per-layer stats, logs |
-| [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Summary tables for papers/README |
-| [OLMo2-1B RESULTS_COMPLETE.md](../results/olmo2_1b/RESULTS_COMPLETE.md) | Every Phase 5 metric for the OLMo2 replication |
-| [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2 summary tables |
+| [Qwen3-1.7B RESULTS_COMPLETE.md](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Every Phase 5 metric, per-layer stats, logs |
+| [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Summary tables for papers/README |
+| [OLMo2-1B RESULTS_COMPLETE.md](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) | Every Phase 5 metric for the OLMo2 replication |
+| [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2 summary tables |
 | [shortlist_5model_eval/](../results/shortlist_5model_eval/) | Evaluation-framework correspondence for the 5-model architecture-matrix shortlist (MHA/GQA/MQA/MLA/Hybrid) |
 
 Regenerate complete results: `python scripts/export_results_documentation.py`

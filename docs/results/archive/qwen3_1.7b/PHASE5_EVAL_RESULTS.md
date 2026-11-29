@@ -1,12 +1,12 @@
 # Phase 5 Evaluation Results
 
-> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
+> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
 
 Case-study numbers for the **KV Cache Interception and Transformation Engine** on Qwen3-1.7B. Methods are compared under one pipeline — not as standalone paper reproductions.
 
 Qwen3-1.7B · WikiText-2 test · ctx **128 / 256 / 512** · Modal A10G · July 2026 (post-fix sweeps).
 
-Raw JSON/CSV: `results/` (gitignored). **Full tables (every stat + per-layer + logs):** [RESULTS_COMPLETE.md](RESULTS_COMPLETE.md). To reproduce: [REPRODUCIBILITY.md](../../reproducibility/REPRODUCIBILITY.md).
+Raw JSON/CSV: `results/` (gitignored). **Full tables (every stat + per-layer + logs):** [RESULTS_COMPLETE.md](RESULTS_COMPLETE.md). To reproduce: [REPRODUCIBILITY.md](../../../reproducibility/REPRODUCIBILITY.md).
 
 ## Identity baseline
 
@@ -50,7 +50,7 @@ Literature ProdQJL online estimator (float `S q`, sign only on keys) + per-query
 
 Key RMSE ~6.7–6.9; attn RMSE ~7.6–8.0. PPL remains orders of magnitude above baseline under 1-bit key signs on Qwen3-1.7B GQA.
 
-Source: `results/phase5_modal_qjl/phase5_modal_qjl_20260810T144126Z.csv` · bundle: `results/phase5_modal_qjl_prodqjl/`
+Source: `results/archive/2026-07_legacy_phase5/phase5_modal_qjl/phase5_modal_qjl_20260810T144126Z.csv` · bundle: `results/archive/2026-07_legacy_phase5/phase5_modal_qjl_prodqjl/`
 
 ## RocketKV
 
@@ -64,7 +64,7 @@ Post-fix: token budgets `r256` / `r512` / `r1024` + stage-1 lock + online HSA (`
 
 Section A now reports post-selection fidelity (e.g. `r256` @ ctx=512: attn cosine 0.44, attn RMSE 29.8). At ctx≤256, token budget ≥ sequence length → compression ratio ≈1.0 and near-identity Section A.
 
-Source: `results/phase5_modal_rocketkv/phase5_modal_rocketkv_20260705T202549Z.csv`
+Source: `results/archive/2026-07_legacy_phase5/phase5_modal_rocketkv/phase5_modal_rocketkv_20260705T202549Z.csv`
 
 ## Findings (framework lens)
 

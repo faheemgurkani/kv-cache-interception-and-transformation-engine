@@ -1,7 +1,7 @@
 # Gemma3-270M post-overhaul audit — fix checklist
 
-Living document. Source: audit of `results/gemma3_full_eval_merged_20260904T234343Z.*`
-(bundle `results/gemma3_full_eval_paper/`), performed 2026-10-01. Use it as the work
+Living document. Source: audit of `results/archive/2026-09_gemma3_pre_audit/gemma3_full_eval_merged_20260904T234343Z.*`
+(bundle `results/archive/2026-09_gemma3_pre_audit/gemma3_full_eval_paper/`), performed 2026-10-01. Use it as the work
 order for fixes and update **Status** / **Verified** as each item lands.
 
 **Rule:** verification runs are *targeted* (single compressor, ctx 128, few trials,
@@ -163,7 +163,7 @@ grid must be re-run on **one clean SHA** (only when the user says so).
 
 ### L1 — Legacy results (Qwen3-1.7B, OLMo2-1B)
 - **Assessed (2026-10-01):**
-  - **B1 does not affect the legacy TurboQuant numbers.** `results/phase5_modal_sweep_128_256_512_20260704T185851Z.csv` (Qwen3-1.7B): TQ perplexity depends strongly on bit width (ctx128: b2 19413.9, b3 96.5, b4 18.1, mse-b4 21.7 vs identity 14.2) → that harness did score under compression (older token-stepped PPL). The prefill-only scoring was introduced later with the multi-token-window change. **However the new protocol (prefill + 64-token compressed decode) is not comparable with the legacy token-stepped whole-window PPL** — do not mix them in one table.
+  - **B1 does not affect the legacy TurboQuant numbers.** `results/archive/2026-07_legacy_phase5/phase5_modal_sweep_128_256_512_20260704T185851Z.csv` (Qwen3-1.7B): TQ perplexity depends strongly on bit width (ctx128: b2 19413.9, b3 96.5, b4 18.1, mse-b4 21.7 vs identity 14.2) → that harness did score under compression (older token-stepped PPL). The prefill-only scoring was introduced later with the multi-token-window change. **However the new protocol (prefill + 64-token compressed decode) is not comparable with the legacy token-stepped whole-window PPL** — do not mix them in one table.
   - **B3 (QJL) probably affects** every QJL sweep after 2026-07-06 (`phase5_modal_qjl_20260705T*` predate commit `2d06095`; `olmo2_phase5_qjl*` 2026-07-31 / 08-02 / 08-10 and `*_prodqjl_*` postdate it). **Not yet re-measured** — the OLMo2 (MHA) effect would need a local repro: the duplicated-append misalignment does not depend on GQA/MQA.
   - **B6 probably affects** legacy RocketKV `generate()`-based metrics (retrieval / throughput) because eviction shortens the cache. Not re-measured.
   - B4 (sliding-window) is N/A for Qwen3 / OLMo2 (no sliding layers).
@@ -204,6 +204,7 @@ Record each targeted run here.
 | 2026-11-25 | B3, B8 | `modal run modal_app/sweep.py::main --preset audit_verify` (account `i220485`, HEAD `1afc33e`, clean) | **FAILED (infra, M1)** — the profile guard raised inside the container (`Active Modal profile is None`); no job ran |
 | 2026-11-27 | B3, B8 (+ B1, B7, S1, P1 smoke) | `modal run modal_app/sweep.py::main --preset audit_verify --context-lengths 128` (account `i220485`, commit `3523079`, clean; A10) | **PASS** — 3/3 ok. Perplexity (baseline 28.50): identity 28.25, `qjl_wide` 31.70 (attention cos 0.992, retrieval 1.0), `qjl_default` 1735.5 (cos 0.72, retrieval 0). Identity vs full-forward ΔNLL −0.009 nats (fp16 incremental-decode numerics, not compression). `git_state.dirty = false`. Bundle `results/audit_verify_b3_20261126T222732Z.json` |
 | 2026-11-27 | C2 pilot s0 (R5/R12) | `modal run modal_app/sweep.py::main --preset c2_pilot --context-lengths 2048 --seeds 0` × 3 models (account `i220485`, commit `9ea2ffe`, clean; A10/A10G mix) | **14/15 ok.** Falcon-H1 TurboQuant hit the 3 h timeout (raised to 8 h, Qwen3 to 6 h, #212). Identity vs full forward \|ΔNLL\| ≤ 0.010 on all three. Eviction cells exposed **B10–B13** (above). Modal served both A10 and A10G for `a10g`, shifting fp16 baselines by up to 0.007 nats mean |
+| 2026-11-29 | — (account retirement) | `modal volume get` of all five KVBench results volumes on `i220485` (read-only; workspace disabled for compute) | **Backed up** to `results/archive/2026-11-29_modal_i220485_volume_backup/` (93 files, `MANIFEST.md`). The 32 local pilot cells are byte-identical to the volume copies; no further valid cell finished. Falcon-H1 SnapKV s1–2 and RocketKV s0–2 on the volume are pre-fix (commits `9ea2ffe`/`78f9734`), so invalid. Model volumes match local weights (HF revisions in the manifest) |
 
 ## Change log
 
@@ -215,3 +216,4 @@ Record each targeted run here.
 - 2026-11-24: all fixes committed and pushed as #201–#204 (HEAD `b452849`); the 2026-10-01 "uncommitted" entry is obsolete. Modal verification (R2) still pending. Project adopted the reframe ([`../RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md)); the "re-run the whole grid on one clean SHA" requirement is now work package R13 in [`../RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24). L1 re-measurement superseded by R13.
 - 2026-11-25/27: B9 (Palu multi-head rank) and M1 (profile guard inside containers) found and fixed (#208); verification command corrected; account switched to `i220485`; `audit_verify` passed on Modal (2026-11-27), closing R2.
 - 2026-11-27: C2 pilot seed 0 exposed B10–B13 (eviction on sliding-window layers, RocketKV index staleness and key-only stage-1 scoring, Falcon-H1 `key_multiplier`); fixed with regression tests. Pilot eviction cells are re-run on the fixed commit.
+- 2026-11-29: `i220485` results volumes backed up before switching accounts; stale results moved to `results/archive/` and legacy write-ups to `docs/results/archive/`. Lessons for the next account in [`REPRODUCIBILITY.md` §11](../reproducibility/REPRODUCIBILITY.md#moving-to-a-new-modal-account-lessons-from-i220485-2026-11-29).

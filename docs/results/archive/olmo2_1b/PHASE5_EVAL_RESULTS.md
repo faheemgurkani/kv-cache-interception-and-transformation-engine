@@ -1,12 +1,12 @@
 # OLMo 2 1B — Phase-5 Modal Evaluation Results
 
-> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
+> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.
 
 **Model:** `allenai/OLMo-2-0425-1B` (MHA 16/16, 16 layers, head_dim 128)
 **Generated (UTC):** 2026-08-02T19:37:51.207151+00:00
 **Jobs:** 27/27 ok (Identity 3 + TurboQuant 12 + QJL 3 + RocketKV 9)
 **Volumes:** `kv-engine-olmo2` / `kv-engine-results-olmo2`
-**Raw JSON:** `results/modal_volume_olmo2/`
+**Raw JSON:** `results/archive/2026-07_legacy_phase5/modal_volume_olmo2/`
 **Full report:** [`RESULTS_COMPLETE.md`](RESULTS_COMPLETE.md)
 
 ## Master results table (all 27 jobs)
@@ -74,7 +74,7 @@
 | `qjl_default_ctx256_b1_na.json` | 2026-08-10T14:31:38+00:00 | 2026-08-10T14:45:51+00:00 | ok |
 | `qjl_default_ctx512_b1_na.json` | 2026-08-10T14:41:24+00:00 | 2026-08-10T14:51:57+00:00 | ok |
 
-*QJL rows above are from the August 2026 ProdQJL re-sweep (Modal `i220485`); bundle `results/olmo2_phase5_qjl_prodqjl/`.*
+*QJL rows above are from the August 2026 ProdQJL re-sweep (Modal `i220485`); bundle `results/archive/2026-07_legacy_phase5/olmo2_phase5_qjl_prodqjl/`.*
 
 ## RocketKV — run log
 
@@ -105,6 +105,6 @@
 ## See also
 
 - Full metrics + run logs: [`RESULTS_COMPLETE.md`](RESULTS_COMPLETE.md)
-- Architecture + implementation history: [`MODEL_ARCHITECTURE_MATRIX.md`](../../architecture/MODEL_ARCHITECTURE_MATRIX.md)
+- Architecture + implementation history: [`MODEL_ARCHITECTURE_MATRIX.md`](../../../architecture/MODEL_ARCHITECTURE_MATRIX.md)
 - Paper: `research_paper_writeup/conference_101719.tex` (§OLMo~2 1B Replication)
 

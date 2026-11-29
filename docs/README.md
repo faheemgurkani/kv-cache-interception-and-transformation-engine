@@ -47,13 +47,13 @@ Deep per-model probe (measured params/dtypes, live module/cache internals): [`mo
 
 | Doc | Purpose |
 |---|---|
-| [results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md](results/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Qwen3-1.7B Phase-5 summary tables (historical, invalid) |
-| [results/qwen3_1.7b/RESULTS_COMPLETE.md](results/qwen3_1.7b/RESULTS_COMPLETE.md) | Qwen3-1.7B full metrics, per-layer stats, run logs (historical, invalid) |
-| [results/olmo2_1b/PHASE5_EVAL_RESULTS.md](results/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2-1B (`allenai/OLMo-2-0425-1B`) Phase-5 summary tables incl. the August ProdQJL re-sweep (historical, invalid) |
-| [results/olmo2_1b/RESULTS_COMPLETE.md](results/olmo2_1b/RESULTS_COMPLETE.md) | OLMo2-1B full metrics + run logs (historical, invalid) |
+| [results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md](results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Qwen3-1.7B Phase-5 summary tables (historical, invalid) |
+| [results/archive/qwen3_1.7b/RESULTS_COMPLETE.md](results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Qwen3-1.7B full metrics, per-layer stats, run logs (historical, invalid) |
+| [results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md](results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2-1B (`allenai/OLMo-2-0425-1B`) Phase-5 summary tables incl. the August ProdQJL re-sweep (historical, invalid) |
+| [results/archive/olmo2_1b/RESULTS_COMPLETE.md](results/archive/olmo2_1b/RESULTS_COMPLETE.md) | OLMo2-1B full metrics + run logs (historical, invalid) |
 | [results/shortlist_5model_eval/](results/shortlist_5model_eval/) | Engine-compatibility runs against the 5-model shortlist (identity smoke tests, gates, reference tests) — not study results |
 
-Merged CSV/JSON summary bundles: [`../results/`](../results/README.md) (repo-root `results/`, distinct from `docs/results/` above — the root directory holds gitignored raw job JSON/CSV; `docs/results/` holds the version-controlled written tables).
+Merged CSV/JSON summary bundles: [`../results/`](../results/README.md) (repo-root `results/`, distinct from `docs/results/` above — the root directory holds gitignored raw job JSON/CSV, current work at top level and stale bundles under `results/archive/`; `docs/results/` holds the version-controlled written tables).
 
 ## Directory layout
 
@@ -64,9 +64,9 @@ docs/
   methodology/                     — how evaluation works (protocol, math, limits)
   reproducibility/                 — how to run it yourself (local + Modal)
   results/
-    qwen3_1.7b/                    — legacy model, primary published results
-    olmo2_1b/                      — legacy model, second published results
-    shortlist_5model_eval/         — current 5-model shortlist, live eval-framework run
+    archive/qwen3_1.7b/            — legacy model, Phase-5 write-ups (historical, invalid)
+    archive/olmo2_1b/              — legacy model, Phase-5 write-ups (historical, invalid)
+    shortlist_5model_eval/         — current 5-model shortlist, engine-compatibility runs
   audits/                          — post-overhaul audit checklists (Gemma3 run: bugs found, fixes, verification log);
                                      DOCS_PLANS_RESULTS_ALIGNMENT_AUDIT.md (plans/results vs RESEARCH_REFRAME_AND_PRIOR_ART.md, 2026-11-24)
   literature/                      — literature alignment, staging bib, FRAMING_VALIDATION_2026-11-24.md,

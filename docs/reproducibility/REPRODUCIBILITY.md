@@ -408,9 +408,31 @@ The `i220485` results volumes were backed up to `results/archive/2026-11-29_moda
 | 9 | Smoke-test identity plus one compressor per model at ctx 128 before 2K | Catches setup errors in minutes rather than hours |
 | 10 | Fetch with `volume get <vol> / <existing-dir>/` | If the destination is not an existing directory, every file is written to the same path and only one survives |
 
+### Launch worktree `../kvbench-launch` (do not delete while R13 is open)
+
+All R13 Modal jobs launch from a **separate git worktree** next to the main checkout,
+`../kvbench-launch`, checked out (detached) at the frozen grid commit **`f78ffaa`**.
+
+| | |
+|---|---|
+| **Why** | Paper numbers must come from one clean SHA (`git_state.dirty == false`, same commit for every seed). Development continues in the main checkout; launching from there would record a dirty tree or a newer commit and split the grid. |
+| **What lands there** | `modal run ... --sync --output <name>` writes the sweep bundles (`<name>_<UTC>.json/.csv`) to `../kvbench-launch/results/`. They are the source of truth for filing (`scripts/organize_r13_results.py --bundles ../kvbench-launch/results`, run from the main checkout). |
+| **Protection** | Locked with `git worktree lock` (`git worktree list --verbose` shows the reason), so `git worktree prune/remove` refuse it. A note, `LAUNCH_WORKTREE_README.md`, sits inside, excluded via the shared `.git/info/exclude`. `rm -rf` is not prevented: do not delete the folder by hand. |
+| **Rules** | No edits, new files, `checkout` or `pull` inside it. Even an untracked file sets `dirty = true` on later runs (`eval/reproducibility/manifest.py`). It uses the main checkout's `.venv`. Moving the grid to a new commit is a recorded decision (new clean SHA, all remaining seeds), not a casual update. |
+| **Removal** | Only after R13 is complete and every bundle is filed: run the organizer (expect `filed 0`, no conflicts), then `git worktree unlock ../kvbench-launch && git worktree remove ../kvbench-launch`. |
+
+Recreating it on a fresh clone (same commit):
+
+```bash
+git worktree add --detach ../kvbench-launch f78ffaa
+printf '/LAUNCH_WORKTREE_README.md\n' >> "$(git rev-parse --git-common-dir)/info/exclude"   # only if you add the note
+git worktree lock --reason "R13 launch worktree at f78ffaa" ../kvbench-launch
+git -C ../kvbench-launch status --porcelain   # must print nothing
+```
+
 ### Clean grid (R13) runbook (prepared 2026-11-29; launch only with the user's go-ahead)
 
-Scope per reframe doc §5.1 amendment (c): `c2_grid` (10 configurations, seeds 0–7, ctx 2048 from the preset) on six architecture runs, plus `h2_memory` (Falcon-H1, Qwen3.5) and `h6_speed` (all). From a clean launch worktree at one commit:
+Scope per reframe doc §5.1 amendment (c): `c2_grid` (10 configurations, seeds 0–7, ctx 2048 from the preset) on six architecture runs, plus `h2_memory` (Falcon-H1, Qwen3.5) and `h6_speed` (all). From the launch worktree `../kvbench-launch` at `f78ffaa` (see "Launch worktree" above; never from the main checkout):
 
 ```bash
 P="MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs"

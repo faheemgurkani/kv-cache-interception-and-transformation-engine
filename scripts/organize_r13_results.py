@@ -15,6 +15,9 @@ Safety: only ``status == ok`` jobs from a clean tree (``git_state.dirty == False
 required GPU are filed; a different file already at the target path is never overwritten
 (reported as a conflict, exit code 1). Re-running is idempotent.
 
+The bundles live in the launch worktree ``../kvbench-launch/results`` (a locked git worktree at
+the grid commit; never delete it while R13 is open, see REPRODUCIBILITY.md §11).
+
 Usage:
   python scripts/organize_r13_results.py --bundles ../kvbench-launch/results \
       [--logs <dir with sweep .log files> --wave w2b]

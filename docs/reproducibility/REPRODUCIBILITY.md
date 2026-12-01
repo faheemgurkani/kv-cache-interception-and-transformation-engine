@@ -408,6 +408,19 @@ The `i220485` results volumes were backed up to `results/archive/2026-11-29_moda
 | 9 | Smoke-test identity plus one compressor per model at ctx 128 before 2K | Catches setup errors in minutes rather than hours |
 | 10 | Fetch with `volume get <vol> / <existing-dir>/` | If the destination is not an existing directory, every file is written to the same path and only one survives |
 
+### Mirroring the volumes to another account (seecs → `i220485`, 2026-12-01)
+
+R13 moved from `seecs` to `i220485` after seed 2 (credit). Waves stay comparable only if the new account's volumes are **byte-identical** and the container image resolves the same packages. Procedure used (evidence and the scripts in `results/_migration_2026-12-01/`, local):
+
+1. **Fingerprint** every file on all model and results volumes of both accounts: SHA-256 inside a CPU-only Modal function (`hash_probe.py`; pass the volume list into the image env, or the remote container cannot rebuild its mounts).
+2. **Relay** only what differs: download from the source with the SDK (`Volume.read_file_into_fileobj`, hash-checked locally), upload with `batch_upload` (8.8 GB). Never delete on the target: stale files are moved to `_stale_<account>_pre_<date>/` on the same volume, where neither the worker nor `list_completed_jobs` (non-recursive glob) reads them. Check first that the stale results are already in a local backup.
+3. **Symlinks** (the HF cache under each model volume, incl. WikiText) cannot be copied as files: read their targets on the source (`os.readlink`) and recreate them on the target (`links.py`).
+4. **Verify**: re-hash the target; every source file must match and no extra file may sit outside the stale folder. Result: 12 volumes, 571 files, 67 symlinks, 0 mismatches.
+5. **Image**: build the same image on both accounts and diff `pip freeze` (`freeze_probe.py`). torch, transformers (pinned 5.12.1), numpy, datasets etc. identical; only `filelock` and `fsspec` differed (file I/O, no numerical role). `torch` and most of `requirements-modal.txt` are not pinned, so do this check on every new account.
+6. **End-to-end replicate**: rerun one finished cell (Qwen3.5 identity, seed 0) under a non-preset `--output` so it is not filed, and compare: perplexity and all 64 token NLLs were **bit-identical** to the source run, RULER equal; only host process RSS differed. Put the source copy of that stem back on the target volume afterwards.
+
+Also: `modal app stop` now prompts for confirmation; any automatic hard stop must pass `-y`.
+
 ### Launch worktree `../kvbench-launch` (do not delete while R13 is open)
 
 All R13 Modal jobs launch from a **separate git worktree** next to the main checkout,
@@ -435,9 +448,9 @@ git -C ../kvbench-launch status --porcelain   # must print nothing
 Scope per reframe doc §5.1 amendment (c): `c2_grid` (10 configurations, seeds 0–7, ctx 2048 from the preset) on six architecture runs, plus `h2_memory` (Falcon-H1, Qwen3.5) and `h6_speed` (all). From the launch worktree `../kvbench-launch` at `f78ffaa` (see "Launch worktree" above; never from the main checkout):
 
 ```bash
-P="MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs"
+P=i220485  # active R13 account since 2026-12-01 (seeds 0–2 ran on seecs, mirrored byte-identically)
 run() {  # run <model> <modal-config> <preset> <output> [--seeds ...] [--mla-cache native]
-  env MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs KV_MODEL_CONFIG=configs/model_$1.yaml KV_MODAL_CONFIG=configs/$2.yaml \
+  env MODAL_PROFILE=$P KV_MODAL_PROFILE=$P KV_MODEL_CONFIG=configs/model_$1.yaml KV_MODAL_CONFIG=configs/$2.yaml \
     .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset $3 --output $4 --no-resume --sync "${@:5}"
 }
 # Wave 1 (cost calibration): seed 0 everywhere, longest models first.

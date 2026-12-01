@@ -10,7 +10,7 @@ Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_
 | Path | Contents | Status |
 |---|---|---|
 | `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); see its README |
-| `c2_grid/` | Clean grid R13 (ctx 2048, amendment (c)): commit `f78ffaa`, A10; bundles are written to the locked launch worktree `../kvbench-launch/results/` (do not delete; REPRODUCIBILITY §11 "Launch worktree") and filed here: per-job JSON per model, `_merged_bundles/`, `_logs/<wave>/`, `MANIFEST.csv`, `COVERAGE.md` (from `scripts/organize_r13_results.py`) | **In progress** (205 of 520 jobs: seeds 0–1 everywhere, seed 2 on all but Falcon-H1, seed 3 on Gemma3/Qwen3.5); not analysable for H1 yet |
+| `c2_grid/` | Clean grid R13 (ctx 2048, amendment (c)): commit `f78ffaa`, A10; bundles are written to the locked launch worktree `../kvbench-launch/results/` (do not delete; REPRODUCIBILITY §11 "Launch worktree") and filed here: per-job JSON per model, `_merged_bundles/`, `_logs/<wave>/`, `MANIFEST.csv`, `COVERAGE.md` (from `scripts/organize_r13_results.py`) | **In progress** (390 of 520 jobs: seeds 0–5 on every architecture run; seeds 6–7 pending); not analysable for H1 yet |
 | `h2_memory/` | H2 memory-only jobs, Falcon-H1 + Qwen3.5, 512 + 2048, commit `f78ffaa` | Complete (20/20) |
 | `grid_smoke_2026-11-29/` | Setup smoke for the clean grid: OLMo2, Qwen3.5, TinyDeepSeek (expanded + native), ctx 128, clean commit `4aff379`, A10 | Setup check only, not a study result |
 | `audit_verify_b3_20261126T222732Z.*` | R2: Modal verification of audit fixes B3/B8 (Gemma3, ctx 128, clean commit `3523079`) | Verification only, not a study result |

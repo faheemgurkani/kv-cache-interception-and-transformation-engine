@@ -114,3 +114,5 @@ Thumbs.db
 CLAUDE.md
 # Downloaded literature PDFs and extracted text (large, third-party; keep local)
 docs/literature/papers/
+# Side research notes, downloaded papers and extracted text (local only)
+docs/misc_research/

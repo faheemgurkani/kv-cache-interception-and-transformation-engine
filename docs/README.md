@@ -71,6 +71,8 @@ docs/
                                      DOCS_PLANS_RESULTS_ALIGNMENT_AUDIT.md (plans/results vs RESEARCH_REFRAME_AND_PRIOR_ART.md, 2026-11-24)
   literature/                      — literature alignment, staging bib, FRAMING_VALIDATION_2026-11-24.md,
                                      papers/ (downloaded PDFs + extracted text; not for commit)
+  misc_research/                   — side research notes outside the main study (per-topic folders with NOTES.md,
+                                     downloaded papers, extracted text; local only, gitignored)
   research_paper_writeup/          — arXiv manuscript source (unchanged)
   RESEARCH_REFRAME_AND_PRIOR_ART.md — research framing, prior-art survey, publication verdict
                                      (formerly MISC_Research.md; updated 2026-11-24)

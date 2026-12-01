@@ -246,6 +246,21 @@ The pilot answers one question early: **do rankings move at all?** It also check
 
 ---
 
+### 5.3 R13 results: frozen rules applied (first pass, 2026-12-01)
+
+Data: `c2_grid` 520/520 jobs (seeds 0–7, ctx 2048), `h2_memory` 20/20, `h6_speed` 130/130; clean commit `f78ffaa`, every job on an NVIDIA A10 in bf16. Outputs: `results/analysis_r13/` (local). The rules are applied as frozen; no rule, threshold or configuration set was changed after seeing the data. Choices the frozen text left open are stated, and alternatives are reported as sensitivity analyses, never as the test.
+
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| **H1** (rankings not invariant) | **Inconclusive** | Primary, per amendment (b) item 3 (six classes, native latent as MLA): the analysis ranks configurations present in every class, so QJL and Palu (undefined on native MLA) drop out and 6 configurations remain (resolution 1/15). Kendall τ-b ranges 0.20 (Qwen3 vs Qwen3.5) to 1.00 (Falcon-H1 vs OLMo2); no pair's Bonferroni-adjusted CI (15 pairs) has an upper bound < 0.6, and not every lower bound is ≥ 0.6. Sensitivity (five non-MLA classes, all 9 configurations): τ 0.44–1.00, lowest upper bound 0.72 (Qwen3 vs Qwen3.5); also inconclusive. P(τ < 1) ≥ 0.94 for every pair in both: rankings move, but the grid cannot separate "move a lot" from "move a little". Qwen3 is the outlier (TurboQuant 4-bit ranks last among the six; best on Falcon-H1/OLMo2) |
+| **H2** (hybrid gap, prediction) | **Split: Qwen3.5 supported, Falcon-H1 not supported** | At 4× nominal the realized total-state ratio is 1.33–1.42× at 512 and 1.86–2.17× at 2048 (33–54% of nominal) on both hybrids, and rises with context. R̂ from the claimed ratio is within 10% everywhere except TurboQuant 4-bit on Falcon-H1 at 2048 (−14.6%): its KV-only ratio is 2.78×, not 4×, because of per-vector metadata. Strictly ("every configuration"), H2 as stated is not supported |
+| **H3** (expanded MLA overstates; rankings differ) | **Not supported** | (a) holds: the expanded cache overstates every method's saving by 1.333× against a native-latent deployment (384 vs 288 elements per token; architecture arithmetic). (b) fails: τ-b between expanded and native rankings over the 6 shared configurations = 0.60, 95% CI [−0.07, 0.87], upper bound ≥ 0.8 |
+| **H4** (conditional proxy validity) | **Not yet analysed** | Needs the per-mechanism Spearman analysis (R8 open) |
+| **H5** (calibration break-even) | **Supported by the rule, weakly** | N\* is defined in one cell only: Qwen3.5 at 2× (Palu within 0.05 nats of TurboQuant), with N\* = 0 because Palu's offline SVD (≈ 30 s) is cheaper than TurboQuant's 8-bit Lloyd-Max codebook (≈ 190 s) and Palu is cheaper per token. Elsewhere Palu's quality is not matched (gap 0.16–2.7 nats). Per-token costs come from simulated (non-fused) plug-ins and are implementation-bound |
+| **H6** (speed vs context) | **Supported** | 32 of 51 configuration × architecture runs have speedup(2048) ÷ speedup(512) ≥ 1.1 (native MLA as the MLA class). Driven by eviction (SnapKV, RocketKV: ×1.3–4.0 rising); TurboQuant and QJL decode at 0.3–0.6× identity at both lengths (ratios ≈ 0.7–1.6, flat on most architectures). "Higher ratio ≠ faster decode" holds for quantization at both lengths in this implementation |
+
+C1 headline (4× nominal, 2048 tokens, 8 seeds): realized total-state savings are 46–54% of nominal on the hybrids (recurrent state untouched), 36–38% for eviction on Gemma3 (sliding-window layers stay uncompressed, audit B10), 67–86% for TurboQuant 4-bit (metadata) on every architecture, and the expanded MLA cache overstates by 1.33×. Quality: calibrated Palu at 25% rank is far worse than the other methods except on the hybrids (ΔNLL 3.67 Qwen3, 2.25 Gemma3, 1.80 OLMo2, 0.67 Falcon-H1, 0.24 Qwen3.5).
+
 ## 6. Publication-level verdict
 
 ### 6.1 As it stood [Oct 2026]

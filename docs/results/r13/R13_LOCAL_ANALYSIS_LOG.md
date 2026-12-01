@@ -13,7 +13,7 @@ the tables below are copied from those files.
 | `c2_grid` (10 configs, seeds 0–7, ctx 2048, 7 architecture runs) | 520 | `results/c2_grid/<model>/` |
 | `h2_memory` (Falcon-H1, Qwen3.5; 512 + 2048; FIDELITY only) | 20 | `results/h2_memory/` |
 | `h6_speed` (all configs, 512 + 2048, SYSTEM only) | 130 | `results/h6_speed/` |
-| `h4_fidelity` (rerun, amendment (d); §6 below) | 464 | `results/h4_fidelity/` |
+| `h4_fidelity` (rerun, amendment (d), commit `de515c8`; §6 below) | 464 | `results/h4_fidelity/` |
 
 All grid/H2/H6 jobs: clean commit `f78ffaa` (`git_state.dirty = false`), NVIDIA A10, bf16,
 filed by `scripts/organize_r13_results.py` (only ok + clean + A10 jobs are filed; it refuses to
@@ -112,6 +112,8 @@ identity at both lengths. **Verdict: supported.**
 
 ### 4.6 H4: conditional proxy validity, first pass (grid data)
 
+> **Superseded by §6.3** (amendment (d) rerun). Kept as the record of how the instrument gap was found.
+
 `scripts/analyze_proxy_validity.py` (new, #237; `eval/cross_dim/proxy_validity.py`). Spearman ρ per
 architecture across configurations (pairs bootstrap, `rank_correlation_ci`) and within taxonomy
 families with ≥ 4 configurations; the gap Δ = ρ_within − ρ_across with a family-stratified bootstrap.
@@ -204,4 +206,53 @@ Targeted suites after the change: 45 passed, 2 skipped (model-gated), plus the 9
 
 ### 6.3 Modal rerun and results
 
-PENDING
+**Run.** Preset `h4_fidelity`, 9 configurations (identity excluded), seeds 0–7, ctx 2048, all seven
+architecture runs, from the locked worktree `../kvbench-launch-h4` at `de515c8` (account `seecs`).
+Seed 0 first (58 jobs, 7 containers, 45 container-min ≈ $0.90), checked, then seeds 1–7 (406 jobs,
+49 containers). 464/464 ok, 0 errors, all NVIDIA A10, clean. Total ≈ 396 container-min ≈ $7.9
+(billing for the complete hour: $6.06; the rest from the job-time monitor). Filed with
+`organize_r13_results.py --bundles ../kvbench-launch-h4/results` → `results/h4_fidelity/` (waves
+`h4_s0`, `h4_s1-7`).
+
+**Reproducibility check (before the analysis).** For every rerun job, the grid's FIDELITY fields
+(score RMSE and cosine, output RMSE and KL where defined, key/value RMSE, compression ratio) were
+compared with the same (architecture, config, seed) in `c2_grid`: 3,248 fields, 0 mismatches, max
+relative difference 0. The new code changed nothing it should not have, and the proxy comes from the
+same inputs as the grid's ΔNLL.
+
+**H4 (frozen rule, amendment (d) proxy).** `analyze_proxy_validity.py <grid dirs> --proxy-inputs
+<h4_fidelity dirs> --proxy context_output_rmse`:
+
+| Architecture | n | ρ_across [95% CI] |
+|---|---|---|
+| Qwen3 (GQA) | 9 | 1.00 [1.00, 1.00] |
+| Falcon-H1 (Mamba2 hybrid) | 9 | 1.00 [1.00, 1.00] |
+| TinyDeepSeek native (MLA) | 6 | 0.94 [0.52, 1.00] |
+| OLMo2 (MHA) | 9 | 0.93 [0.58, 1.00] |
+| Gemma3 (MQA + SWA) | 9 | 0.73 [0.03, 1.00] |
+| Qwen3.5 (GDN hybrid) | 9 | 0.68 [−0.08, 1.00] |
+
+Rule: within-family not computable (as pre-stated); no two CIs disjoint; universal validity fails
+(4 CI lower bounds < 0.6). **Verdict: inconclusive.** Secondary (context KL): ρ 0.60–0.95,
+inconclusive. Sensitivity (SnapKV + RocketKV as eviction): ρ_within 0.80–1.00, Δ −0.13 to 0.12, every
+CI spans 0. Leave-one-architecture-out: 0.45–1.74 nats mean absolute error.
+
+**Findings.**
+1. Measured properly, the proxy is a good *within-architecture* ranker (ρ ≥ 0.93 on four of six).
+   The first pass's weak exploratory correlations (0.17–0.58) came from degenerate score metrics
+   (B18), not from the models.
+2. No evidence for H4's conditional form: inside the one family that can be formed (eviction), the
+   proxy does not rank better than across all methods.
+3. The failures are cross-mechanism offsets. Gemma3: eviction has the smallest proxy (0.007–0.014,
+   only 3 of 18 layers compressed) yet ΔNLL 0.03–0.21, above TurboQuant 8-bit (0.029 / 0.011).
+   Qwen3.5: TurboQuant 4-bit (0.059 / 0.001) and Palu 0.5 (0.120 / 0.022) cost less than eviction at
+   a similar proxy. So a given attention-output error costs different amounts of quality depending on
+   mechanism and architecture. This is the qualitative H4 pattern, but it shows up as a level shift,
+   not as weaker within-family correlation, so the frozen statistic cannot detect it.
+4. The proxy's scale does not transfer between architectures (LOAO error up to 1.74 nats), consistent
+   with C2: a FIDELITY number from one architecture does not tell you the quality cost on another.
+5. Power: 6–9 configurations per architecture leave CIs that reach 0 on Qwen3.5 and Gemma3; a decisive
+   test needs ≥ 4 configurations per family (the deferred 8× budget, or more methods per family).
+
+Outputs: `results/analysis_r13/h4_rerun_primary_context_output_rmse.*`,
+`h4_rerun_secondary_context_kl.*`, `h4_rerun_sensitivity_evictgrp.*`.

@@ -473,7 +473,24 @@ In zsh, pass flags literally (an unquoted `$var` holding `--mla-cache native` ar
 
 **Filing results.** After every wave, run `python scripts/organize_r13_results.py --bundles ../kvbench-launch/results --logs <launch log dir> --wave <name>`. It copies the sweep bundles (the source of truth; the flat results volumes reuse pilot file names) into `results/<preset>/_merged_bundles/`, writes one JSON per job to `results/<preset>/<model>/`, archives the launch logs under `_logs/<wave>/`, and regenerates `MANIFEST.csv` (provenance + SHA-256 per job) and `COVERAGE.md` (architecture run × config × seeds). It files only `ok` jobs from a clean tree on an A10 and never overwrites a differing file.
 
-Analysis: `scripts/analyze_rank_transfer.py <model dirs>` (H1, ctx 2048), `scripts/export_realized_savings.py <h2 + grid dirs>` (C1, H2), `scripts/analyze_break_even.py <grid dirs>` (H5), `scripts/analyze_speedup.py <h6 dirs>` (H6).
+Analysis: `scripts/analyze_rank_transfer.py <model dirs>` (H1, ctx 2048), `scripts/export_realized_savings.py <h2 + grid dirs>` (C1, H2), `scripts/analyze_break_even.py <grid dirs>` (H5), `scripts/analyze_speedup.py <h6 dirs>` (H6), `scripts/analyze_proxy_validity.py <grid dirs> --proxy context_output_rmse --proxy-inputs <h4_fidelity dirs>` (H4). Every command and finding: `docs/results/r13/R13_LOCAL_ANALYSIS_LOG.md`.
+
+### H4 rerun: launch worktree `../kvbench-launch-h4` (2026-12-02)
+
+The H4 proxy rerun (reframe doc §5.1 amendment (d), preset `h4_fidelity`) needed new FIDELITY code, so it cannot run from `../kvbench-launch` (`f78ffaa`). It runs from a second locked, detached worktree at commit **`de515c8`**, with the same rules (never edit it; launch with the main checkout's `.venv`; remove only after its bundles are filed):
+
+```bash
+git worktree add --detach ../kvbench-launch-h4 de515c8
+git worktree lock --reason "H4 rerun launch worktree at de515c8 (amendment (d))" ../kvbench-launch-h4
+L=tq_full_b8,tq_full_b4,qjl_default,snapkv_x2,snapkv_x4,rocketkv_x2,rocketkv_x4,palu_cal_cr50,palu_cal_cr25
+env MODAL_PROFILE=seecs KV_MODAL_PROFILE=seecs KV_MODEL_CONFIG=configs/model_qwen3_0.6b.yaml KV_MODAL_CONFIG=configs/modal_qwen3_0.6b.yaml \
+  ../kv-cache-interception-and-transformation-engine/.venv/bin/python -m modal run --detach modal_app/sweep.py::main \
+  --preset h4_fidelity --output h4_fidelity_qwen3 --labels $L --seeds 0 --no-resume --sync --batch-by-seed
+# same for the other six architecture runs (TinyDeepSeek native: add --mla-cache native); then seeds 1-7
+python scripts/organize_r13_results.py --bundles ../kvbench-launch-h4/results --logs <log dir> --wave <name>
+```
+
+`--batch-by-seed` runs one container per (architecture run, seed) and executes the unchanged per-job worker in-process for each configuration (`eval_worker_batch`); every job still writes its own result file. Use it only for short FIDELITY-only presets: a crash in one job is caught per job, but a wrong-GPU retry re-runs the whole batch. Cost (seed 0, 58 jobs in 7 containers): 45 container-minutes ≈ $0.90. Check before using the data: the rerun's grid FIDELITY fields must equal the grid's (seed 0: 348 fields over 58 jobs, bit-identical).
 
 ### References
 

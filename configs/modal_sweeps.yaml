@@ -246,6 +246,11 @@ presets:
   # tokens, median of 5 throughput repeats (frozen rule), SYSTEM only.
   h6_speed: *grid_configs
 
+  # H4 rerun (amendment (d), 2026-12-02): FIDELITY only, the grid's configurations and seeds,
+  # to record context_output_rmse for every method (the grid lacks output RMSE for QJL,
+  # SnapKV and RocketKV). ΔNLL still comes from c2_grid.
+  h4_fidelity: *grid_configs
+
 preset_options:
   taxonomy_smoke:
     run_reasoning: true
@@ -290,6 +295,12 @@ preset_options:
     run_behavior: false
     run_system: false
     stem_tag: h2mem
+  h4_fidelity:
+    context_lengths: [2048]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7]
+    run_behavior: false
+    run_system: false
+    stem_tag: h4fid
   h6_speed:
     context_lengths: [512, 2048]
     seeds: [0]

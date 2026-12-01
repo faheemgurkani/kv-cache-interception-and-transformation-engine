@@ -42,7 +42,7 @@ from modal_app.job_spec import (
     get_sweep_configs,
 )
 from modal_app.merge import load_payloads_from_directory, write_merged_reports
-from modal_app.worker import app, eval_worker, list_completed_jobs
+from modal_app.worker import app, eval_worker, eval_worker_batch, list_completed_jobs
 
 
 def _model_family() -> str | None:
@@ -64,6 +64,7 @@ def main(
     output: str = "phase5_modal_sweep",
     seeds: str = "",
     mla_cache: str = "",
+    batch_by_seed: bool = False,
 ):
     axes = get_preset_axes(preset)
     lengths = (
@@ -102,7 +103,15 @@ def main(
     print(f"Submitting {len(job_dicts)} eval jobs to Modal ({'sync' if sync else 'spawn'} mode).")
 
     if sync:
-        results = list(eval_worker.map(job_dicts))
+        if batch_by_seed:
+            # One container per seed: all of that seed's configurations run in sequence.
+            groups: dict[int, list[dict]] = {}
+            for job in job_dicts:
+                groups.setdefault(int(job.get("eval_seed") or 0), []).append(job)
+            print(f"Batching by seed: {len(groups)} containers.")
+            results = [item for batch in eval_worker_batch.map(list(groups.values())) for item in batch]
+        else:
+            results = list(eval_worker.map(job_dicts))
         ok = [item for item in results if item.get("status") == "ok"]
         errors = [item for item in results if item.get("status") == "error"]
         json_path, csv_path = write_merged_reports(ok, Path("results"), output)

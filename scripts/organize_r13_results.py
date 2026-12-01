@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT))
 
 from modal_app.job_spec import EvalJobSpec  # noqa: E402
 
-PRESETS = ("c2_grid", "h2_memory", "h6_speed")
+PRESETS = ("c2_grid", "h2_memory", "h6_speed", "h4_fidelity")
 REQUIRED_GPU = "NVIDIA A10"
 
 

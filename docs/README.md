@@ -51,6 +51,7 @@ Deep per-model probe (measured params/dtypes, live module/cache internals): [`mo
 | [results/archive/qwen3_1.7b/RESULTS_COMPLETE.md](results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Qwen3-1.7B full metrics, per-layer stats, run logs (historical, invalid) |
 | [results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md](results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2-1B (`allenai/OLMo-2-0425-1B`) Phase-5 summary tables incl. the August ProdQJL re-sweep (historical, invalid) |
 | [results/archive/olmo2_1b/RESULTS_COMPLETE.md](results/archive/olmo2_1b/RESULTS_COMPLETE.md) | OLMo2-1B full metrics + run logs (historical, invalid) |
+| [results/r13/R13_LOCAL_ANALYSIS_LOG.md](results/r13/R13_LOCAL_ANALYSIS_LOG.md) | **Current (R13, clean grid):** every local analysis, check and test after the Modal runs, with commands, choices and findings (verdicts live in the reframe doc §5.3) |
 | [results/shortlist_5model_eval/](results/shortlist_5model_eval/) | Engine-compatibility runs against the 5-model shortlist (identity smoke tests, gates, reference tests) — not study results |
 
 Merged CSV/JSON summary bundles: [`../results/`](../results/README.md) (repo-root `results/`, distinct from `docs/results/` above — the root directory holds gitignored raw job JSON/CSV, current work at top level and stale bundles under `results/archive/`; `docs/results/` holds the version-controlled written tables).

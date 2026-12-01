@@ -257,6 +257,34 @@ def eval_worker(job: dict) -> dict:
             except Exception:  # noqa: BLE001
                 pass
 
+@app.function(
+    gpu=gpu_spec(),
+    timeout=timeout_seconds(),
+    volumes=_VOLUMES,
+    secrets=[_HF_SECRET],
+    retries=GPU_RETRIES,
+    single_use_containers=True,
+)
+def eval_worker_batch(jobs: list[dict]) -> list[dict]:
+    """Run several jobs in one container (``sweep.py --batch-by-seed``).
+
+    Each job runs the unchanged ``eval_worker`` body in-process (same code path, same
+    per-job result file and cleanup); only the container start and GPU check are shared.
+    Meant for short FIDELITY-only presets (``h4_fidelity``), where container start would
+    otherwise dominate the cost. A wrong GPU raises before any job and retries the batch.
+    """
+    import torch
+
+    if torch.cuda.is_available():
+        device_name = torch.cuda.get_device_name(0)
+        try:
+            check_device_matches_reference(device_name, load_modal_config())
+        except RuntimeError as exc:
+            print(f"[gpu] batch of {len(jobs)}: {exc}; retrying in a new container")
+            raise WrongGPUError(str(exc)) from exc
+    return [eval_worker.local(job) for job in jobs]
+
+
 @app.function(volumes={RESULTS_MOUNT: results_volume})
 def list_completed_jobs() -> list[str]:
     """Return result stems already stored on the results volume."""

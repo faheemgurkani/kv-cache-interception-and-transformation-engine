@@ -19,6 +19,7 @@ Scope and caveats for the **KV Cache Interception and Transformation Engine** (c
 | ✅ | Rank statistics with bootstrap CIs in `eval/cross_dim/` (Kendall τ-b, Spearman; R8 / E5) |
 | 🔜 | More algorithms (KIVI, AdaKV); external benchmarks beyond a RULER/NIAH-style task |
 | ✅ | Paper rewrite to the reframe (R16): draft `docs/research_paper_writeup/main.tex` (2026-12-02, local) |
+| ⏸ | H4 redesign (R17): the frozen H4 rule could not fire at 2×/4× (too few configurations per family, a ceiling on its within-vs-across gap, degenerate CIs). A fix with 12 more configurations is planned but deferred by user decision (2026-12-02); H4 stays inconclusive. See [reframe doc §5.4](../RESEARCH_REFRAME_AND_PRIOR_ART.md#54-h4-redesign-planned-deferred-not-run-2026-12-02) |
 
 ## Implementation limits
 

@@ -256,3 +256,16 @@ CI spans 0. Leave-one-architecture-out: 0.45–1.74 nats mean absolute error.
 
 Outputs: `results/analysis_r13/h4_rerun_primary_context_output_rmse.*`,
 `h4_rerun_secondary_context_kl.*`, `h4_rerun_sensitivity_evictgrp.*`.
+
+## 7. H4 design review (2026-12-02, after the verdict; nothing run)
+
+A review of the frozen H4 rule found it could not fire on this grid, for design reasons:
+(1) the within-family branch needs ≥ 4 configurations per family and 2×/4× gives at most 3;
+(2) it needs ρ_within − ρ_across ≥ 0.2, so ρ_across ≤ 0.8, which holds only on Gemma3 (0.73) and
+Qwen3.5 (0.68), two of six architectures, short of the required half, so it could not fire even
+with enough configurations; (3) a perfect ranking over 6–9 configurations gives a zero-width
+[1.00, 1.00] CI, so the disjoint-CI branch cannot fire; (4) the bootstrap ignores seed noise;
+(5) the 10⁻³ ΔNLL floor on log scales is arbitrary. Point 5 above (power) is therefore only part
+of the reason. A fix (12 more configurations, ~600 FIDELITY + perplexity jobs, roughly $15–30,
+ceiling-free tests) is planned but **deferred by user decision**; the H4 verdict stays
+inconclusive. Plan: reframe doc §5.4; status: `docs/RESEARCH_REDESIGN_PLAN.md` R17.

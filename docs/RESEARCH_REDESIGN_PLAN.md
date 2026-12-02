@@ -66,16 +66,16 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked · ⏸ deferr
 | 16 Problem statement | 📝 spec | ⤵ **Revised** | Problem = the untested transfer assumption (Agrawal & Mayer state it explicitly), not metric decoupling |
 | 17 Novelty | 📝 spec | ⤵ **Superseded** | The canonical novelty sentence is retired; novelty = transfer + full-state accounting |
 | 18 What KVBench is | 📝 spec | ✅ Kept | Terminology still valid |
-| 19 Domain positioning | 📝 spec | ⤵ **Revised** | Small-model scale is a design choice (all five architecture classes exist as sub-2B checkpoints) |
+| 19 Domain positioning | 📝 spec | ⤵ **Revised** | Small-model scale is a design choice (all six architecture classes in the study exist as sub-2B checkpoints) |
 | 20 Related Work | 📝 spec | ⤵ **Revised** | Use the four-section outline with 2026 additions in reframe doc §10 |
 | 21 Introduction | 📝 spec | ⤵ **Revised** | Narrative around the transfer question |
 | 22 Contributions | 📝 spec | ⤵ **Superseded** | C1–C3 of the reframe; engine/protocol become the supporting artifact |
 | 23 Results narrative (F1–F7) | 📝 spec | ⤵ **Superseded** | Replaced by hypotheses H1–H6. F4 ("offline does not predict online") is **retired in blanket form** (contradicted by KV-CoRE, KVDiagnosis, Hold Onto That Thought); restate as conditional (H4) |
-| 24 Cross-dimensional analysis | ✅ | 🟡 **Kept, extend** → R8 | Pearson with a fixed \|r\| < 0.5 rule is insufficient |
-| 25 Trade-off figure | ✅ | ✅ Kept | Regenerate from the new grid |
-| 26–27 Cost / calibration | ✅ engine | 🟡 Kept, extend → R10 | Add break-even |
+| 24 Cross-dimensional analysis | ✅ | ✅ **Kept, extended** (R8 done 2026-12-02) | Pearson with a fixed \|r\| < 0.5 rule was insufficient; rank statistics with bootstrap CIs replaced it for H1/H4 |
+| 25 Trade-off figure | ✅ | ✅ Kept | Not yet regenerated from the R13 grid; the R16 paper uses two new figures instead (realized savings, proxy vs ΔNLL) |
+| 26–27 Cost / calibration | ✅ engine | ✅ Kept, extended (R10 done) | Break-even added and applied (H5) |
 | 28 Workload discussion | 📝 spec | ⤵ **Superseded** | Scope is now ≥ 2K context with a real retrieval task |
-| 29–31 Literature / bib | ✅ docs | 🟡 Kept, extend → R15 | |
+| 29–31 Literature / bib | ✅ docs | ✅ Kept, extended (R15 done 2026-12-02) | R16 `references.bib`; `scripts/audit_bibliography.py` retargeted to it |
 | 32 Conceptual model | ✅ docs | ✅ Kept | |
 | 33 One-sentence identity | 📝 spec | ⤵ **Superseded** | Use the reframe title/question (reframe doc §2.3) |
 

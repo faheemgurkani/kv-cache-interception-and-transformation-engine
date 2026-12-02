@@ -9,11 +9,14 @@ one Modal job at most). **No full sweep until the user explicitly asks.**
 
 Status legend: `TODO` · `IN PROGRESS` · `FIXED (local)` · `VERIFIED (Modal)` · `WONTFIX (documented)`
 
+> **Status update (2026-12-02).** Every fix below is in the code the R13 clean grid ran on (commit `f78ffaa`, 2026-12-01; B18's fix at `de515c8`). Where the Verified column still says "Modal pending", no *targeted* Modal check was made for that item; the fix is guarded by the listed regression test, and the grid's pre-use checks passed (identity within 0.012 nats of the full forward on every architecture run and seed, one GPU model, clean provenance). The re-run the bundle verdict below asks for is the R13 grid.
+
 ## Bundle verdict
 
 The 18/18 grid is **not usable for the paper as it stands**. Do not cite any number
 from it unless its row in §"What still holds" says so. After all fixes land, the whole
-grid must be re-run on **one clean SHA** (only when the user says so).
+grid must be re-run on **one clean SHA** (only when the user says so). *Done: the R13 clean grid
+(2026-12-01, commit `f78ffaa`) is that re-run; this bundle stays invalid and is kept for learning.*
 
 ## Fix checklist
 
@@ -79,7 +82,7 @@ grid must be re-run on **one clean SHA** (only when the user says so).
 - **Fix direction:** drop the extra `append`; add regression test asserting `len(online_key_payloads(layer)) == seq_len` and per-token payload equals batch-encoded payload for that position.
 - **After the B3 fix alone:** default QJL (m = head_dim = 256, 1-bit) on Gemma3 still gives PPL ≈ 6378 (old PPL protocol; 4370 under the new one, retrieval 0.0; a 16384-dim sketch gives 34.0 / 1.00 — near identity) because key norms reach ~130 (estimator noise ∝ ‖q‖‖k‖/√m). Report as a finding; consider documenting m needed to converge.
 - **Acceptance:** converges toward identity as proj_dim grows; alignment test passes; MHA (OLMo2) numbers re-checked (L1).
-- **Done (2026-10-01):** fix in `framework/qjl_online.py::_ensure_key_payloads`; regression tests `tests/test_qjl_online.py::test_ensure_key_payloads_one_payload_per_position` and `::test_qjl_online_attention_matches_exact_with_wide_sketch_mqa` (both fail on the old code, pass now; `tests/test_qjl*.py` 19 passed). **Pending:** targeted Modal check with preset `audit_verify` (identity, qjl_default, qjl_wide proj_dim 16384; ctx 128) — expect `qjl_wide` PPL near identity, `qjl_default` still high.
+- **Done (2026-10-01):** fix in `framework/qjl_online.py::_ensure_key_payloads`; regression tests `tests/test_qjl_online.py::test_ensure_key_payloads_one_payload_per_position` and `::test_qjl_online_attention_matches_exact_with_wide_sketch_mqa` (both fail on the old code, pass now; `tests/test_qjl*.py` 19 passed). **Done 2026-11-27:** targeted Modal check with preset `audit_verify` (identity, qjl_default, qjl_wide proj_dim 16384; ctx 128) passed as expected: `qjl_wide` PPL near identity, `qjl_default` still high (see the Modal verification log).
 
 ### B4 — TurboQuant non-idempotent; snapshot path compounds error
 - **Where:** `framework/kv_engine.py::step` snapshot branch for models with `sliding_attention` layers recompresses the whole cache every step (violates "payload never recomputed"); `compressors/turboquant.py` / quantizers: V relative error 0.154 after 1 pass → 2.15 after 64 (b=4); b=2 → 1e7.

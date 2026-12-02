@@ -7,15 +7,15 @@ abstract: >-
   interception stack for small language models in which the model, input and
   incremental decode loop are fixed and only the KV-cache compressor varies,
   evaluated on three branches (FIDELITY, BEHAVIOR, SYSTEM) with offline/online
-  cost accounting. It supports MHA, GQA, MQA with sliding window, MLA and
-  attention-Mamba hybrid models. Research manuscript in preparation: a
+  cost accounting. It supports MHA, GQA, MQA with sliding window, MLA (expanded and native
+  latent cache) and hybrid models (attention with Mamba-2 or Gated DeltaNet). Research manuscript in preparation: a
   controlled study of whether KV-cache compression results transfer across
   attention architectures.
 authors:
   - family-names: Faheem
     given-names: Muhammad
     email: faheemgurkani@gmail.com
-repository-code: "https://github.com/faheemgurkani/kv-cache-compression-benchmark-"
+repository-code: "https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine"
 license: Apache-2.0
 keywords:
   - KV cache compression
@@ -35,5 +35,5 @@ preferred-citation:
       given-names: Muhammad
   title: "KVBench: KV Cache Interception and Transformation Engine"
   year: 2026
-  url: "https://github.com/faheemgurkani/kv-cache-compression-benchmark-"
+  url: "https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine"
   notes: "Research manuscript in preparation"

@@ -91,8 +91,8 @@ Six attention classes (OLMo2 MHA, Qwen3 GQA, Gemma3 MQA + sliding window, TinyDe
 ## Quick start
 
 ```bash
-git clone https://github.com/faheemgurkani/kv-cache-compression-benchmark-.git
-cd kv-cache-compression-benchmark-
+git clone https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine.git
+cd kv-cache-interception-and-transformation-engine
 
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install torch torchvision torchaudio
@@ -184,9 +184,9 @@ If you use this engine or the KVBench evaluation study in research, please cite 
 ```bibtex
 @software{kvbench2026,
   author = {Faheem, Muhammad},
-  title  = {{KVBench}: Bridging Offline Fidelity and Online Inference Evaluation for {KV} Cache Compression in Small Language Models},
+  title  = {{KVBench}: {KV} Cache Interception and Transformation Engine},
   year   = {2026},
-  url    = {https://github.com/faheemgurkani/kv-cache-compression-benchmark-},
+  url    = {https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine},
   note   = {Implementation: KV Cache Interception and Transformation Engine. Research manuscript in preparation.}
 }
 ```

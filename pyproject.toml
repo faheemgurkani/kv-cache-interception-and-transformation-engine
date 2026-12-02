@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kvbench"
 version = "0.1.0"
-description = "KVBench: unified online/offline evaluation framework for KV-cache compression in small language models"
+description = "KVBench: KV-cache interception engine with FIDELITY / BEHAVIOR / SYSTEM evaluation of KV-cache compression across attention architectures in small language models"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
@@ -22,8 +22,8 @@ keywords = [
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/faheemgurkani/kv-cache-compression-benchmark-"
-Issues = "https://github.com/faheemgurkani/kv-cache-compression-benchmark-/issues"
+Repository = "https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine"
+Issues = "https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine/issues"
 
 [tool.setuptools.packages.find]
 include = [

@@ -38,8 +38,8 @@ Every method job runs **the same** `EvaluationRunner` path. Only the compressor 
 ### Setup
 
 ```bash
-git clone https://github.com/faheemgurkani/kv-cache-compression-benchmark.git
-cd kv-cache-compression-benchmark
+git clone https://github.com/faheemgurkani/kv-cache-interception-and-transformation-engine.git
+cd kv-cache-interception-and-transformation-engine
 
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install torch torchvision torchaudio

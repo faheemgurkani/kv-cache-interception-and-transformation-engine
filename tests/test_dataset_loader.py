@@ -7,7 +7,7 @@ import pytest
 from data.loader import build_long_context_ids, iter_nonempty_texts, load_wikitext2
 from transformers import AutoTokenizer
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 
 
 @pytest.fixture(scope="module")

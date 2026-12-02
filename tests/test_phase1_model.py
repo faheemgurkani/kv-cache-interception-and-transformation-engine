@@ -8,7 +8,7 @@ import torch
 from framework.kv_cache import iter_layer_kv
 from framework.model import ModelLayer
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 
 
 @pytest.fixture(scope="module")

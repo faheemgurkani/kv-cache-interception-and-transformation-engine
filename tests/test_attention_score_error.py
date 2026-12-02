@@ -11,7 +11,7 @@ from eval.fidelity.attention import evaluate_attention_fidelity
 from framework.model import ModelLayer
 from quantizers.turboquant_pipeline import TurboQuantStage
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 
 
 @pytest.mark.skipif(not MODEL_DIR.exists(), reason="Model not downloaded")

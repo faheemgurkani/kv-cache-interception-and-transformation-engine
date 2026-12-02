@@ -6,7 +6,7 @@ import pytest
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 
 
 @pytest.mark.skipif(not MODEL_DIR.exists(), reason="Model not downloaded")

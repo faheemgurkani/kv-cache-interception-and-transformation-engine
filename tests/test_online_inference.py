@@ -11,7 +11,7 @@ from eval.system.latency_throughput import evaluate_throughput, evaluate_through
 from framework.kv_engine import KVCacheEngine
 from framework.model import ModelLayer
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 
 
 @pytest.mark.skipif(not MODEL_DIR.exists(), reason="Model not downloaded")

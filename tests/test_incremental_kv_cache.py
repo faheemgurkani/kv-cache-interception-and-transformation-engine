@@ -15,7 +15,7 @@ from framework.kv_engine import KVCacheEngine
 from framework.model import ModelLayer
 from quantizers.turboquant_pipeline import TurboQuantStage
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"
 CONTEXT_LENGTH = 128
 
 

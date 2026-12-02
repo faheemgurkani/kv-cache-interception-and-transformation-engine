@@ -2,14 +2,14 @@
 
 ## Part 0 — Post-audit status and reframe engine work (2026-11-24)
 
-> **Read this first.** Part 0 corrects the 2026-08-19 verdict below and lists the engine work that the adopted reframe needs. Master status for all work packages (R0–R16) lives in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24); this section only details the engine items (E1–E8), which map onto those IDs.
+> **Read this first.** Part 0 corrects the 2026-08-19 verdict below and lists the engine work that the adopted reframe needs. Master status for all work packages (R0–R17) lives in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24); this section only details the engine items (E1–E8), which map onto those IDs.
 
 ### 0.1 Correction to the 2026-08-19 verdict
 
 The 2026-08-19 audit below says the redesign is "implemented, hardened, and tested" and that "all five shortlist models run end-to-end eval". Two corrections:
 
 1. **"Run end-to-end eval" means the reference tests pass**, not that valid results exist. Only Gemma3-270M has a measured bundle (18 jobs), and the Gemma3 post-overhaul audit found it unusable. Falcon-H1 and TinyDeepSeek have no result files.
-2. **"Hardened" was premature.** The Oct-2026 audit ([`audits/GEMMA3_POST_OVERHAUL_AUDIT.md`](audits/GEMMA3_POST_OVERHAUL_AUDIT.md)) found eight critical/high engine and eval bugs (B1–B8, S1, P1) after that verdict. All are fixed locally and committed (#201–#204); Modal verification is pending.
+2. **"Hardened" was premature.** The Oct-2026 audit ([`audits/GEMMA3_POST_OVERHAUL_AUDIT.md`](audits/GEMMA3_POST_OVERHAUL_AUDIT.md)) found eight critical/high engine and eval bugs (B1–B8, S1, P1) after that verdict. All are fixed and committed (#201–#204); Modal verification passed on 2026-11-27 (E1 below).
 
 The compatibility work itself (adapters, gates, hybrid state interface, MLA expanded path) remains correct and is the foundation the reframe needs.
 
@@ -20,10 +20,10 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked.
 | ID | Maps to | Item | Status | Detail |
 |---|---|---|---|---|
 | **E1** | R1, R2 | Audit fixes (engine, eval, provenance, Modal guard) | ✅ local + Modal (2026-11-27) | Committed #201–#204, plus B9/M1 in #208. `audit_verify` passed on Modal account `i220485` at clean commit `3523079` (see the audit's verification log) |
-| **E2** | R5 | Long-context support (≥ 2–4K) | 🟡 2K done (2026-11-29), 4K deferred | Jobs take ctx from the sweep CLI (`--context-lengths 2048`) or the preset (`c2_grid`: 512, 2048). The full C2 pilot ran every method at 2K on Qwen3-0.6B, Gemma3-270M and Falcon-H1 and exposed B10–B14, all fixed. The engine caches each stored payload's decompressed tensor for pure compressors (#220, bit-identical): TurboQuant 4 / 14 / 19 min per 2K job (Gemma3 / Qwen3 / Falcon-H1, from 39 / 160 / > 180), calibrated Palu ≤ 10 min. **QJL (2026-11-29):** memoized key reconstruction plus per-layer reuse of the stacked sign/norm tensors (`quantizers/qjl_pipeline.py::_stacked_sketches`), bit-identical, 2.6× faster on CPU at 1K. 4K is future work (user decision, amendment (c)). Common ceiling ~4K (`max_position_embeddings`: OLMo2 4096, Falcon-H1 16384, Gemma3 32768, Qwen3-0.6B 40960, Qwen3.5 262144, TinyDeepSeek 163840) |
+| **E2** | R5 | Long-context support (≥ 2–4K) | 🟡 2K done (2026-11-29), 4K deferred | Jobs take ctx from the sweep CLI (`--context-lengths 2048`) or the preset (`c2_grid`: 2048; `h2_memory` and `h6_speed`: 512 and 2048). The full C2 pilot ran every method at 2K on Qwen3-0.6B, Gemma3-270M and Falcon-H1 and exposed B10–B14, all fixed. The engine caches each stored payload's decompressed tensor for pure compressors (#220, bit-identical): TurboQuant 4 / 14 / 19 min per 2K job (Gemma3 / Qwen3 / Falcon-H1, from 39 / 160 / > 180), calibrated Palu ≤ 10 min. **QJL (2026-11-29):** memoized key reconstruction plus per-layer reuse of the stacked sign/norm tensors (`quantizers/qjl_pipeline.py::_stacked_sketches`), bit-identical, 2.6× faster on CPU at 1K. 4K is future work (user decision, amendment (c)). Common ceiling ~4K (`max_position_embeddings`: OLMo2 4096, Falcon-H1 16384, Gemma3 32768, Qwen3-0.6B 40960, Qwen3.5 262144, TinyDeepSeek 163840) |
 | **E3** | R6 | GDN hybrid (Qwen3.5-0.8B-Base) | ✅ local (2026-11-29) | `Qwen/Qwen3.5-0.8B-Base` loads as `Qwen3_5ForCausalLM` (text model of the multimodal checkpoint). K/V-bearing layers are iterated by model index (`framework/kv_cache.py::iter_attention_kv`; `CompressedKV.layer` maps payloads back), patches skip `linear_attn` layers (`framework/attention_patches.py::attention_layer_items`), the `qwen3_5_text` adapter applies the sigmoid output gate packed into `q_proj` (`finish_attention_output`), GDN conv + recurrent state passes through the hybrid merge. Capability manifest `qwen3_5_text` (hybrid). Tests: `tests/test_qwen3_5_reference.py` |
 | **E4** | R7 | Native MLA latent interception (TinyDeepSeek Gate C) | ✅ local (2026-11-29) | `framework/mla_native.py`: per layer the cache holds `c_kv` [B,1,T,256] and rotated `k_pe` [B,1,T,32] (288 elements vs 384 expanded); attention expands them through `kv_b_proj` every step. Selected per job (`EvalJobSpec.mla_cache`, `--mla-cache native`, `KV_MLA_CACHE`); Gate C passes in native mode. SnapKV votes over expanded keys summed over heads (one token set, since the latent is shared), RocketKV keeps latent rows of its stage-1 set; QJL and Palu are refused. FIDELITY expands the latent round trip for attention metrics; memory reports `mla_expanded_kv_bytes`, `mla_native_kv_bytes`, `kv_ratio_vs_native_latent`. Tests: `tests/test_mla_native.py` |
-| **E5** | R8 | Rank statistics in `eval/cross_dim/` | 🟡 C2 part done (2026-11-25) | `eval/cross_dim/rank_transfer.py`: Kendall τ-b / Spearman, two-level bootstrap (seeds × token blocks), Bonferroni CIs, frozen H1 rule; `scripts/analyze_rank_transfer.py`. Per-token NLLs and evaluation seeds added to the job JSON. Still open for C3/H4: per-mechanism ρ, held-out prediction |
+| **E5** | R8 | Rank statistics in `eval/cross_dim/` | ✅ (C2 2026-11-25; C3/H4 2026-12-02) | `eval/cross_dim/rank_transfer.py`: Kendall τ-b / Spearman, two-level bootstrap (seeds × token blocks), Bonferroni CIs, frozen H1 rule; `scripts/analyze_rank_transfer.py`. Per-token NLLs and evaluation seeds added to the job JSON. C3/H4 added 2026-12-02: `eval/cross_dim/proxy_validity.py` (per-mechanism ρ, pairs bootstrap, frozen H4 rule, leave-one-architecture-out prediction) and `scripts/analyze_proxy_validity.py`. The redesigned H4 test (hierarchical bootstrap, family-offset and architecture tests) is planned but deferred (R17) |
 | **E6** | R9 | Claimed-vs-realized savings export | ✅ (2026-11-29) | `eval/cost/realized_savings.py` + `scripts/export_realized_savings.py` (JSON / CSV / Markdown) with the frozen H2 check |
 | **E7** | R10 | Calibration-cost break-even | ✅ (2026-11-29) | `eval/cost/break_even.py` + `scripts/analyze_break_even.py` (frozen H5 rule) |
 | **E8** | R11 | Budgets × seeds grid presets | ✅ (2026-11-29) | `c2_grid` in `configs/modal_sweeps.yaml` (10 configs at 2× / 4×, `per_context` token budgets, seeds 0–7 and ctx 2048 via `get_preset_axes`), plus `h2_memory` (FIDELITY only) and `h6_speed` (SYSTEM only, 5 repeats) with `stem_tag`s that keep their files apart. H6 analysis: `eval/system/speedup.py`, `scripts/analyze_speedup.py` |
@@ -32,12 +32,12 @@ Legend: ✅ done · 🟡 partial · ❌ not started · ⛔ blocked.
 
 | Model | Class | Engine support | Valid results |
 |---|---|---|---|
-| OLMo2-1B | MHA | ✅ Gates A–C | ❌ (legacy OLMo2 Phase-5 bundles are invalid per audit) |
-| Qwen3-0.6B | GQA | ✅ Gates A–C | ❌ (identity smoke only) |
-| Gemma3-270M | MQA + sliding/global | ✅ Gates A–C | ❌ (18-job bundle unusable per audit) |
-| TinyDeepSeek-0.5B | MLA | ✅ Gates A–C with native interception (E4); expanded path Gates A–B | ❌ |
-| Falcon-H1-0.5B | Attention + Mamba-2 hybrid | ✅ Gates A–C | ❌ |
-| Qwen3.5-0.8B-Base | Attention + Gated DeltaNet hybrid | ✅ Gates A–C (E3, 2026-11-29) | ❌ |
+| OLMo2-1B | MHA | ✅ Gates A–C | ✅ R13 grid (2026-12-01; the legacy OLMo2 Phase-5 bundles stay invalid) |
+| Qwen3-0.6B | GQA | ✅ Gates A–C | ✅ R13 grid |
+| Gemma3-270M | MQA + sliding/global | ✅ Gates A–C | ✅ R13 grid (the pre-audit 18-job bundle stays invalid) |
+| TinyDeepSeek-0.5B | MLA | ✅ Gates A–C with native interception (E4); expanded path Gates A–B | ✅ R13 grid, native and expanded caches |
+| Falcon-H1-0.5B | Attention + Mamba-2 hybrid | ✅ Gates A–C | ✅ R13 grid |
+| Qwen3.5-0.8B-Base | Attention + Gated DeltaNet hybrid | ✅ Gates A–C (E3, 2026-11-29) | ✅ R13 grid |
 | Qwen3-1.7B (legacy) | GQA | ✅ | ⤵ Historical only; not in the reframe grid |
 
 ---

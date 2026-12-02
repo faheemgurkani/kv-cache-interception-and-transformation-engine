@@ -48,7 +48,7 @@ Thin wrapper around a HuggingFace causal LM. Constructor:
 ModelLayer(model_path=None, device=None, torch_dtype=torch.float16, attn_implementation="eager")
 ```
 
-- `model_path` defaults to `configs/model.yaml`'s `local_path` (currently `models/qwen3_1.7b`).
+- `model_path` defaults to `configs/model.yaml`'s `local_path` (currently the legacy `models/legacy/qwen3_1.7b`; the study models are selected with `KV_MODEL_CONFIG=configs/model_<name>.yaml`).
 - `device` defaults to `framework.device.get_eval_device()`: `KV_EVAL_DEVICE=cuda` env var forces CUDA (Modal), otherwise MPS-if-available-else-CPU (local dev).
 - **`attn_implementation="eager"` is load-bearing, not a default choice.** FlashAttention/fused SDPA never materialize `past_key_values` as explicit per-layer tensors the way eager attention does — compression hooks need to physically see and replace K/V, so any fused kernel is a non-starter for this design.
 - `AutoTokenizer.from_pretrained` and `AutoModelForCausalLM.from_pretrained` are called with **no `trust_remote_code`** — this is why MiniCPM4 (custom modeling code) fails to load at all (see §8.5).

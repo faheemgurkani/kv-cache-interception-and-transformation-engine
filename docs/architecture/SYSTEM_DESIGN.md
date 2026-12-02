@@ -40,10 +40,10 @@ Tokenizer → Model Forward → KV Cache → KVCacheEngine → KVCompressor → 
 
 ## Model
 
-**Qwen3-1.7B** — GQA (8 KV heads, head dim 128), `use_cache=True`, HuggingFace native.
+Six study models, one per attention class: OLMo2-1B (MHA), Qwen3-0.6B (GQA), Gemma3-270M (MQA + sliding window), TinyDeepSeek-0.5B (MLA; expanded or native latent cache), Falcon-H1-0.5B (Mamba-2 hybrid), Qwen3.5-0.8B (Gated-DeltaNet hybrid); see [MODEL_ARCHITECTURE_MATRIX.md](MODEL_ARCHITECTURE_MATRIX.md). `configs/model.yaml` still defaults to the legacy Qwen3-1.7B (GQA, 8 KV heads, head dim 128) for local runs.
 
 ```python
-AutoModelForCausalLM.from_pretrained(..., dtype=torch.float16, attn_implementation="eager")
+AutoModelForCausalLM.from_pretrained(..., dtype=<checkpoint dtype; bf16 on GPU for the grid models>, attn_implementation="eager")
 ```
 
 **Eager attention is required.** FlashAttention / fused SDPA hide or fuse `past_key_values`; compression hooks need explicit per-layer K/V tensors.
@@ -114,7 +114,7 @@ Stub in `compressors/kivi.py` — not implemented.
 
 ## Evaluation
 
-Three branches instead of an offline/online split — `eval/runner.py` (`EvaluationRunner.run()`) always runs FIDELITY; BEHAVIOR and SYSTEM sub-metrics are opt-in flags.
+Three branches instead of an offline/online split — `eval/runner.py` (`EvaluationRunner.run()`) always runs FIDELITY; BEHAVIOR defaults to perplexity + retrieval + instruction following and SYSTEM to latency/throughput, with the other sub-metrics opt-in.
 
 **FIDELITY** (`eval/fidelity/`, single offline forward pass): tensor RMSE/relative-error/cosine similarity (`representation.py`), QK^T score MSE/RMSE/cosine/max-error + attention-output RMSE + attention-distribution KL divergence (`attention.py`), compression ratio + actual bytes + metadata overhead (`memory.py`), hybrid recurrent exact-preservation (`recurrent.py`).
 
@@ -124,7 +124,7 @@ Three branches instead of an offline/online split — `eval/runner.py` (`Evaluat
 
 Orchestrator: `eval/runner.py`. WikiText-2 samples concatenated to target length via `data/loader.py`.
 
-Results: [Qwen3-1.7B](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) · [5-model shortlist](../results/shortlist_5model_eval/) · Reproducibility: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md). Known limits: [CURRENT_STATE.md](../methodology/CURRENT_STATE.md).
+Results: [R13 clean grid](../results/r13/R13_LOCAL_ANALYSIS_LOG.md) (current) · legacy, invalid: [Qwen3-1.7B](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md), [OLMo2-1B](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) · engine checks: [5-model shortlist](../results/shortlist_5model_eval/) · Reproducibility: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md). Known limits: [CURRENT_STATE.md](../methodology/CURRENT_STATE.md).
 
 Methodology: [METHODOLOGY.md](../methodology/METHODOLOGY.md) · Equations: [MATHEMATICS_AND_ALGORITHMS.md](../methodology/MATHEMATICS_AND_ALGORITHMS.md).
 
@@ -181,7 +181,7 @@ After Phases 1–28, the engine implements this pipeline (paper figure + narrati
       current paper grid = WikiText PPL + tok/s only (Phase 28 scope).
 ```
 
-**Analysis exports:** `scripts/analyze_pareto.py` (F7), `scripts/analyze_cross_dim.py` (Pearson today; rank statistics with CIs planned for hypotheses H1/H4, E5), `scripts/export_method_benchmark_table.py` (Phase 27).
+**Analysis exports:** `scripts/analyze_pareto.py` (F7), `scripts/analyze_cross_dim.py` (Pearson), and the hypothesis analyses with rank statistics and bootstrap CIs (E5): `scripts/analyze_rank_transfer.py` (H1, H3b), `scripts/analyze_proxy_validity.py` (H4), `scripts/export_realized_savings.py` (C1, H2), `scripts/analyze_break_even.py` (H5), `scripts/analyze_speedup.py` (H6), `scripts/export_method_benchmark_table.py` (Phase 27).
 
 **Literature map:** [`docs/literature/LITERATURE_ALIGNMENT.md`](../literature/LITERATURE_ALIGNMENT.md) · **Research framing (adopted 2026-11-24):** [`docs/RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md) (supersedes the Phase 33 one-sentence identity).
 

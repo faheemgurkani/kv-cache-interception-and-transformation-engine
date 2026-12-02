@@ -1,7 +1,9 @@
 # Results
 
-**No valid study results exist yet.** Everything at this level is current work in progress;
-everything stale, superseded or invalid is under [`archive/`](archive/README.md).
+**Valid study results: the R13 clean grid** (`c2_grid/`, `h2_memory/`, `h6_speed/` at commit
+`f78ffaa`; `h4_fidelity/` at `de515c8`; analyses in `analysis_r13/`). Verdicts:
+[reframe doc §5.3](../docs/RESEARCH_REFRAME_AND_PRIOR_ART.md#53-r13-results-frozen-rules-applied-first-pass-2026-12-01).
+Everything stale, superseded or invalid is under [`archive/`](archive/README.md) (kept for learning).
 Validity: [`docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md`](../docs/audits/GEMMA3_POST_OVERHAUL_AUDIT.md).
 Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
 
@@ -9,10 +11,12 @@ Status: [`docs/RESEARCH_REDESIGN_PLAN.md` → Part 0](../docs/RESEARCH_REDESIGN_
 
 | Path | Contents | Status |
 |---|---|---|
-| `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); see its README |
+| `c2_pilot/` | C2 pilot (R12): per-job payloads, ctx 2048, Qwen3-0.6B / Gemma3-270M / Falcon-H1-0.5B | Exploratory, complete (45 of 45 cells, all on an NVIDIA A10); used only for design (seed count), not in the paper; see its README |
 | `c2_grid/` | Clean grid R13 (ctx 2048, amendment (c)): commit `f78ffaa`, A10; bundles are written to the locked launch worktree `../kvbench-launch/results/` (do not delete; REPRODUCIBILITY §11 "Launch worktree") and filed here: per-job JSON per model, `_merged_bundles/`, `_logs/<wave>/`, `MANIFEST.csv`, `COVERAGE.md` (from `scripts/organize_r13_results.py`) | **Complete** (520/520 jobs, seeds 0–7 on all seven architecture runs, 2026-12-01) |
 | `h6_speed/` | H6 decode-speed jobs (ctx 512 + 2048, seed 0, SYSTEM only), commit `f78ffaa`, account `i220485`, A10; same layout as `c2_grid/` | **Complete** (130/130 jobs on all seven architecture runs, 2026-12-01) |
 | `h4_fidelity/` | H4 proxy rerun (amendment (d)): FIDELITY only, grid configs, seeds 0–7, ctx 2048, commit `de515c8` from `../kvbench-launch-h4`, account `seecs`, A10; same layout as `c2_grid/` | **Complete** (464/464 jobs on all seven architecture runs, 2026-12-02; ≈ $7.9) |
+| `analysis_r13/` | Every R13 analysis output (H1–H6, C1 table, H4 rerun and sensitivity analyses); commands in its README and in `docs/results/r13/R13_LOCAL_ANALYSIS_LOG.md` | **Current**: source of every number in the R16 paper |
+| `_migration_2026-12-01/` | Volume freeze/hash/link checks and scripts used when R13 moved between Modal accounts (REPRODUCIBILITY §11) | Provenance evidence only |
 | `modal_volume_snapshots/` | Raw `modal volume get` mirrors of the Modal results volumes (`2026-12-01_i220485/`, `2026-12-01_seecs/`) | Backup only; every file is also in the organized folders (see its README) |
 | `h2_memory/` | H2 memory-only jobs, Falcon-H1 + Qwen3.5, 512 + 2048, commit `f78ffaa` | Complete (20/20) |
 | `grid_smoke_2026-11-29/` | Setup smoke for the clean grid: OLMo2, Qwen3.5, TinyDeepSeek (expanded + native), ctx 128, clean commit `4aff379`, A10 | Setup check only, not a study result |

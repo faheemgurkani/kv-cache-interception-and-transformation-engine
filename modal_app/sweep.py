@@ -5,6 +5,7 @@ Usage:
   # One-time model download to Modal Volume (~3.2 GB)
   modal run modal_app/worker.py::ensure_model
 
+  # Legacy Phase-5 presets (Qwen3-1.7B, ctx 128-512; results invalid per the Oct-2026 audit):
   # TurboQuant sweep (12 jobs: 4 configs × 3 context lengths)
   modal run --detach modal_app/sweep.py::main --preset turboquant
 
@@ -17,7 +18,8 @@ Usage:
   # Seeded sweep (C2 pilot): one job per config × ctx × seed
   modal run modal_app/sweep.py::main --preset c2_pilot --context-lengths 2048 --seeds 0,1,2 --sync
 
-  # Clean grid (R11/R13): budgets 2/4/8x per method, seeds and contexts from the preset
+  # Clean grid (R13): budgets 2x/4x per method, seeds 0-7 and ctx 2048 from the preset; pass the
+  # model via KV_MODEL_CONFIG / KV_MODAL_CONFIG (full runbook: docs/reproducibility/REPRODUCIBILITY.md §11)
   modal run --detach modal_app/sweep.py::main --preset c2_grid --output c2_grid
 
   # Subset sweep

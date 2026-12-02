@@ -1,4 +1,8 @@
-"""Step-through EvaluationRunner with VRAM logs (identity@512)."""
+"""Step-through EvaluationRunner with VRAM logs (identity@512).
+
+Legacy (2026-07/09, pre-audit; kept for learning): not part of the R13 workflow, see
+docs/reproducibility/REPRODUCIBILITY.md §11.
+"""
 
 from __future__ import annotations
 

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Launch detached parallel eval sweep on Modal A10G GPUs.
+# Legacy (2026-07/09, pre-audit Phase-5 era; kept for learning): not part of the R13 workflow,
+# which uses modal_app/sweep.py with the c2_grid preset (docs/reproducibility/REPRODUCIBILITY.md §11).
 set -euo pipefail
 "$(dirname "$0")/../.venv/bin/python" "$(dirname "$0")/modal_assert_profile.py" || exit 1
 cd "$(dirname "$0")/.."

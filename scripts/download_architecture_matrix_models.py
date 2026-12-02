@@ -1,4 +1,4 @@
-"""Download the 5-model architecture-matrix shortlist (MHA/MQA/GQA/MLA/Hybrid) into models/.
+"""Download the six study models (MHA/GQA/MQA/MLA and the Mamba-2 and Gated-DeltaNet hybrids) into models/.
 
 Skips any repo that already exists complete under models/, and skips (without
 failing) any repo that is gated behind a license click-through on Hugging Face —

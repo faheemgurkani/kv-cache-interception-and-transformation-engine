@@ -23,6 +23,8 @@
 #   results/phase5_modal_qjl_prodqjl/
 #   results/olmo2_phase5_qjl_prodqjl/
 #
+# Legacy (2026-07/09, pre-audit Phase-5 era; kept for learning): not part of the R13 workflow,
+# which uses modal_app/sweep.py with the c2_grid preset (docs/reproducibility/REPRODUCIBILITY.md §11).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

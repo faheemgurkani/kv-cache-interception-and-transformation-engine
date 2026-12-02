@@ -8,7 +8,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 load_dotenv()
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"  # = configs/model.yaml local_path
 
 
 def _first_layer_kv(past_key_values):

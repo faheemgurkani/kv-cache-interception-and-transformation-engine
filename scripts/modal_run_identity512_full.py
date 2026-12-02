@@ -1,4 +1,8 @@
-"""Full EvaluationRunner identity@512 on Modal A10G (mirrors worker)."""
+"""Full EvaluationRunner identity@512 on Modal A10G (mirrors worker).
+
+Legacy (2026-07/09, pre-audit; kept for learning): not part of the R13 workflow, see
+docs/reproducibility/REPRODUCIBILITY.md §11.
+"""
 
 from __future__ import annotations
 

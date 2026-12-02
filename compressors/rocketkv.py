@@ -420,7 +420,7 @@ class RocketKVCompressor(KVCompressor):
         value: torch.Tensor,
         layer: int = 0,
     ) -> dict[str, float]:
-        """Section A tensor fidelity on post-selection retained tokens."""
+        """FIDELITY tensor metrics on the tokens retained after selection."""
         saved = self._layer_state.get(layer)
         self.reset_state()
         try:

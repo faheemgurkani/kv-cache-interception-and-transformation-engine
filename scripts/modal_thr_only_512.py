@@ -1,4 +1,8 @@
-"""Throughput-only identity@512 gen=64 — isolate SYSTEM leak."""
+"""Throughput-only identity@512 gen=64 — isolate SYSTEM leak.
+
+Legacy (2026-07/09, pre-audit; kept for learning): not part of the R13 workflow, see
+docs/reproducibility/REPRODUCIBILITY.md §11.
+"""
 
 from __future__ import annotations
 

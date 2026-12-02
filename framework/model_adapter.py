@@ -11,7 +11,7 @@ import torch.nn as nn
 
 @dataclass(frozen=True)
 class AttentionOps:
-    """Family-specific attention helpers used by online patches and Section A."""
+    """Family-specific attention helpers used by online patches and FIDELITY."""
 
     model_type: str
     apply_rotary_pos_emb: Callable

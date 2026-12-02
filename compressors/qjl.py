@@ -96,7 +96,7 @@ class QJLCompressor(KVCompressor):
         num_kv_heads: int,
         layer: int = 0,
     ) -> tuple[float, float, float, float]:
-        """Section A: compare exact QK^T to QJL estimator on compressed keys."""
+        """FIDELITY: compare exact QK^T to the QJL estimator on compressed keys."""
         import math
 
         import torch.nn.functional as F

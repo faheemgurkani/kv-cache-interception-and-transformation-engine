@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Split shared identity baseline from method-specific Modal sweep bundles."""
+"""Split shared identity baseline from method-specific Modal sweep bundles.
+
+Legacy (2026-07/09, pre-audit; kept for learning): not part of the R13 workflow, see
+docs/reproducibility/REPRODUCIBILITY.md §11.
+One-off: its bundles now live under results/archive/2026-07_legacy_phase5/; do not rerun.
+"""
 
 from __future__ import annotations
 

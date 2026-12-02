@@ -1,4 +1,7 @@
-"""Download Qwen3-1.7B from HuggingFace and save locally."""
+"""Download the legacy Qwen3-1.7B (the local default in configs/model.yaml) and save it locally.
+
+The six R13 study models are downloaded by scripts/download_architecture_matrix_models.py.
+"""
 
 from pathlib import Path
 
@@ -8,7 +11,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 load_dotenv()
 
 MODEL_NAME = "Qwen/Qwen3-1.7B"
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "models" / "qwen3_1.7b"
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "models" / "legacy" / "qwen3_1.7b"  # = configs/model.yaml local_path
 
 
 def main() -> None:

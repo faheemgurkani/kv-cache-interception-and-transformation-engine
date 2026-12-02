@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Run the full TurboQuant evaluation grid from docs/methodology/METHODOLOGY.md §9 (historical run ordering)."""
+"""Run the full TurboQuant evaluation grid from docs/methodology/METHODOLOGY.md §9 (historical run ordering).
+
+Legacy (2026-07/09, pre-audit; kept for learning): not part of the R13 workflow, see
+docs/reproducibility/REPRODUCIBILITY.md §11.
+"""
 
 from __future__ import annotations
 

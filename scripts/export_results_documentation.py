@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Document evaluation bundles (redesigned sweeps or historical Phase 5)."""
+"""Document evaluation bundles (redesigned sweeps or historical Phase 5).
+
+With no ``--bundle`` it regenerates the legacy Qwen3-1.7B page from the archived Phase-5 bundles
+(results/archive/2026-07_legacy_phase5/). Those results are invalid per the Oct-2026 audit and are kept
+for learning only; the generated page carries the same banner.
+"""
 
 from __future__ import annotations
 
@@ -13,13 +18,15 @@ import setup_path  # noqa: F401
 from reporting.documentation import export_bundle_documentation
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DOCS_OUT = PROJECT_ROOT / "docs" / "results" / "qwen3_1.7b" / "RESULTS_COMPLETE.md"
+LEGACY = PROJECT_ROOT / "results" / "archive" / "2026-07_legacy_phase5"
+DOCS_OUT = PROJECT_ROOT / "docs" / "results" / "archive" / "qwen3_1.7b" / "RESULTS_COMPLETE.md"
+INVALID_BANNER = '> ⚠️ **Historical — invalidated by the Oct-2026 audit (banner added 2026-11-24). Do not cite.** Invalid here: TurboQuant `full`-stage value metrics and PPL (B8), all QJL results incl. the August ProdQJL re-sweep (B3, B8), RocketKV `generate()`-based metrics (B6), SYSTEM baselines (S1), and any reasoning / instruction-following numbers (B7). Probably still valid: TurboQuant key metrics, the `wht_quant` ablation, byte accounting. The legacy PPL protocol (token-stepped, whole window) is not comparable with the post-audit protocol. These legacy runs are not re-measured; the clean grid replaces them (R3 → R13 in [Part 0](../../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). See [audit](../../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) §L1.'
 
 BUNDLES = [
-    ("Identity baseline", PROJECT_ROOT / "results" / "phase5_modal_baseline"),
-    ("TurboQuant", PROJECT_ROOT / "results" / "phase5_modal_sweep_128_256_512"),
-    ("QJL", PROJECT_ROOT / "results" / "phase5_modal_qjl"),
-    ("RocketKV", PROJECT_ROOT / "results" / "phase5_modal_rocketkv"),
+    ("Identity baseline", LEGACY / "phase5_modal_baseline"),
+    ("TurboQuant", LEGACY / "phase5_modal_sweep_128_256_512"),
+    ("QJL", LEGACY / "phase5_modal_qjl"),
+    ("RocketKV", LEGACY / "phase5_modal_rocketkv"),
 ]
 
 
@@ -63,8 +70,7 @@ def _manifest(bundle_dir: Path) -> dict:
 
 def _log_inventory() -> list[str]:
     logs: list[str] = []
-    results = PROJECT_ROOT / "results"
-    for path in sorted(results.rglob("*.log")):
+    for path in sorted(LEGACY.rglob("*.log")):
         rel = path.relative_to(PROJECT_ROOT)
         size_kb = path.stat().st_size / 1024
         logs.append(f"- `{rel}` ({size_kb:.1f} KB)")
@@ -73,7 +79,7 @@ def _log_inventory() -> list[str]:
 
 def _error_jobs() -> list[str]:
     lines: list[str] = []
-    volume = PROJECT_ROOT / "results" / "modal_volume"
+    volume = LEGACY / "modal_volume"
     if not volume.is_dir():
         return lines
     for path in sorted(volume.rglob("*.error.json")):
@@ -130,6 +136,8 @@ def main() -> None:
     lines: list[str] = [
         "# Complete Evaluation Results",
         "",
+        INVALID_BANNER,
+        "",
         "Auto-generated from Phase 5 Modal bundles. Regenerate:",
         "",
         "```bash",
@@ -140,7 +148,7 @@ def main() -> None:
         "",
         "Model: **Qwen3-1.7B** · Dataset: **WikiText-2 test** · GPU: **Modal A10G** · Contexts: **128 / 256 / 512**.",
         "",
-        "Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [REPRODUCIBILITY.md](REPRODUCIBILITY.md).",
+        "Summary tables: [PHASE5_EVAL_RESULTS.md](PHASE5_EVAL_RESULTS.md) · Reproduce: [REPRODUCIBILITY.md](../../../reproducibility/REPRODUCIBILITY.md) §7.",
         "",
     ]
 
@@ -159,7 +167,7 @@ def main() -> None:
             lines.append(f"- completed_at_utc: {manifest.get('completed_at_utc', '—')}")
             files = manifest.get("files") or {}
             if files.get("merged_csv"):
-                lines.append(f"- merged_csv: `results/{bundle_dir.name}/{files['merged_csv']}`")
+                lines.append(f"- merged_csv: `{bundle_dir.relative_to(PROJECT_ROOT)}/{files['merged_csv']}`")
             lines.append("")
 
         csv_path = _latest_csv(bundle_dir)
@@ -181,7 +189,7 @@ def main() -> None:
             lines.append("### Per-job JSON stems")
             lines.append("")
             for jp in job_paths:
-                lines.append(f"- `results/{bundle_dir.name}/jobs/{jp.name}`")
+                lines.append(f"- `{bundle_dir.relative_to(PROJECT_ROOT)}/jobs/{jp.name}`")
             lines.append("")
             lines.append("### Per-layer attention fidelity (Section A)")
             lines.append("")
@@ -198,7 +206,7 @@ def main() -> None:
     lines.extend(err_lines if err_lines else ["_(none)_"])
     lines.append("")
 
-    smoke_csvs = sorted((PROJECT_ROOT / "results").glob("phase5_modal_*smoke*.csv"))
+    smoke_csvs = sorted(LEGACY.glob("phase5_modal_*smoke*.csv"))
     if smoke_csvs:
         lines.extend(["---", "", "## Smoke / debug runs (not Phase 5 official grid)", ""])
         for csv_path in smoke_csvs:

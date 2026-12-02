@@ -1,8 +1,10 @@
 # Reproducibility Guide
 
-How to reproduce **KV Cache Interception and Transformation Engine** evaluations from scratch — locally (smoke / dev) or on Modal (full Phase 5 sweeps).
+How to reproduce **KV Cache Interception and Transformation Engine** evaluations from scratch — locally (smoke / dev) or on Modal.
 
-Related: [SYSTEM_DESIGN.md](../architecture/SYSTEM_DESIGN.md) · [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md)
+> **Which sections apply.** The study results are the **R13 clean grid** (2026-12-01/02). To reproduce them, use §11: the R13 runbook (preset `c2_grid` plus `h2_memory` and `h6_speed`, commit `f78ffaa`), the H4 rerun (preset `h4_fidelity`, commit `de515c8`) and the analysis commands; every local analysis is logged with its command in [R13_LOCAL_ANALYSIS_LOG.md](../results/r13/R13_LOCAL_ANALYSIS_LOG.md). Sections 1–9 describe the engine's general mechanics and, where marked, the **legacy Phase-5 sweeps** (Qwen3-1.7B, contexts 128–512, A10G), whose results are invalid per the Oct-2026 audit and kept for learning only.
+
+Related: [SYSTEM_DESIGN.md](../architecture/SYSTEM_DESIGN.md) · [R13 log](../results/r13/R13_LOCAL_ANALYSIS_LOG.md) (current) · legacy, invalid: [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) · [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md)
 
 ---
 
@@ -10,11 +12,11 @@ Related: [SYSTEM_DESIGN.md](../architecture/SYSTEM_DESIGN.md) · [Qwen3-1.7B PHA
 
 | Fixed (same for every method) | Variable (per compressor) |
 |---|---|
-| Model: Qwen3-1.7B, FP16, eager attention | `compressors/*` plug-in |
-| Dataset: WikiText-2 test (`wikitext-2-raw-v1`) | Preset in `configs/modal_sweeps.yaml` |
+| Model (per architecture run; R13: six models, bf16, eager attention; legacy: Qwen3-1.7B) | `compressors/*` plug-in |
+| Dataset: WikiText-2 test (`wikitext-2-raw-v1`, pinned revision) | Preset in `configs/modal_sweeps.yaml` |
 | Eval code: `eval/runner.py`, FIDELITY + BEHAVIOR + SYSTEM | Bitwidth, stage, token budget, seed |
-| Context lengths: 128, 256, 512 | |
-| PPL stride: 512; FIDELITY attention window: 512 tokens | |
+| Context length: 2,048 for R13 (512 in addition for H2/H6); legacy: 128, 256, 512 | |
+| PPL stride: 512; FIDELITY attention window: trailing `min(512, L, 128)` positions | |
 | Throughput: 64 generated tokens per run | Opt-in BEHAVIOR/SYSTEM sub-metrics (`--reasoning`, `--kernel-cost`, etc.); retrieval + instruction-following on by default |
 
 Every method job runs **the same** `EvaluationRunner` path. Only the compressor and its kwargs change.
@@ -29,7 +31,7 @@ Every method job runs **the same** `EvaluationRunner` path. Only the compressor 
 |---|---|
 | Python | **3.11** (tested) |
 | OS (local dev) | macOS (MPS) or Linux |
-| GPU (full sweeps) | CUDA via [Modal](https://modal.com) A10G |
+| GPU (full sweeps) | CUDA via [Modal](https://modal.com): NVIDIA A10 for R13 (pinned); A10G for the legacy sweeps |
 | Disk | ~6 GB (model + deps) |
 | Secrets | Hugging Face read token (`HF_TOKEN`) |
 
@@ -63,7 +65,7 @@ Pin that SHA in papers / issue reports so others can check out the same code.
 |---|---|
 | macOS | `fast-hadamard-transform` often fails to build — skip it; TurboQuant uses scipy WHT fallback |
 | Local CPU/MPS | Good for smoke tests; PPL/throughput differ from Modal CUDA |
-| Modal | Recommended for Phase 5 numbers in [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) |
+| Modal | Required for study numbers (R13: §11); the legacy Phase-5 numbers also came from Modal |
 
 ---
 
@@ -76,7 +78,7 @@ All sweep parameters live in version-controlled YAML — not CLI flags scattered
 | `configs/model.yaml` | Model path, `context_lengths`, TurboQuant defaults |
 | `configs/eval.yaml` | Dataset, `perplexity_stride: 512`, `attention_fidelity_tokens: 512`, `generated_tokens: 64` |
 | `configs/modal_sweeps.yaml` | Preset grid: labels, bitwidths, RocketKV budgets, QJL `seed: 42` |
-| `configs/modal.yaml` | GPU type (A10G), volumes, timeout |
+| `configs/modal.yaml` | Legacy default: GPU type (A10G), volumes, timeout. R13 uses `configs/modal_<model>.yaml` (A10 pinned, per-model volumes) |
 
 Edit these files to change the experimental grid; re-run sweeps with `--no-resume` (Modal) to avoid stale volume cache.
 
@@ -183,7 +185,7 @@ If local identity PPL is orders of magnitude off, check model download, eager at
 
 ---
 
-## 7. Modal reproduction (full Phase 5 sweeps)
+## 7. Modal reproduction (legacy Phase-5 sweeps; for R13 see §11)
 
 ### One-time setup
 
@@ -332,8 +334,8 @@ Compare merged CSV to the relevant `PHASE5_EVAL_RESULTS.md`. Identity baseline P
 
 Documented in [CURRENT_STATE.md](../methodology/CURRENT_STATE.md):
 
-- Single dataset / ctx ≤512 per run in current configs; ≥ 2–4K is required by the adopted reframe (R5). All legacy published sweeps are invalidated by the Oct-2026 audit ([GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md)); reproduce only on a commit at or after #204
-- TurboQuant online speed ~0.08 tok/s @ ctx=512 (implementation overhead)
+- Single dataset family; R13 runs at 2,048 tokens (4,096 is future work). All legacy published sweeps are invalidated by the Oct-2026 audit ([GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md)); reproduce only on a commit at or after #204
+- TurboQuant and QJL decode at 0.3–0.6× identity speed in R13 (unfused plug-ins; legacy: ~0.08 tok/s @ ctx=512, pre-audit)
 - Legacy QJL / RocketKV catastrophic PPL predates audit fixes B2/B3/B6/B8 and should not be reproduced as a reference value
 - Whether FIDELITY predicts BEHAVIOR is an open, conditional question (hypothesis H4), not a design premise
 
@@ -347,19 +349,19 @@ CUDA sweeps on [Modal](https://modal.com). Same eval code as local; only device 
 
 | Item | Value |
 |---|---|
-| GPU | A10G (24 GB) per job; fallbacks L4, any |
+| GPU | R13: NVIDIA A10 (24 GB) per job, pinned (`require_reference_gpu`; a job on any other device fails and is retried). Legacy `configs/modal.yaml`: A10G with fallbacks L4, any |
 | Parallelism | One job = one GPU via `eval_worker.spawn_map()` (up to ~30) |
 | Within-job PPL | Sequential (by design) |
-| Model volume | `kv-engine-qwen3` → `/models/qwen3_1.7b/` (per-model volumes for other model configs, see `configs/modal_qwen3.yaml`) |
+| Model volume | Per model, from `configs/modal_<model>.yaml` (e.g. `kv-engine-qwen3-0.6b`); legacy: `kv-engine-qwen3` → `/models/qwen3_1.7b/` |
 | Results volume | `kv-engine-results` → `/results/{stem}.json` |
 | Secret | `huggingface-secret` (`HF_TOKEN`) |
-| Timeout | 4 h/job (`configs/modal.yaml`) |
+| Timeout | Per Modal config (`timeout_hours`; 6 h in the R13 configs, 4 h in the legacy one) |
 
 ```text
 Local: modal run --detach modal_app/sweep.py::main
          │
          ▼
-   spawn_map → N × eval_worker @ A10G
+   spawn_map → N × eval_worker @ A10 (R13; A10G legacy)
          │
          ▼
    eval/runner.py (same as local) → JSON on volume
@@ -388,7 +390,7 @@ Workers mount repo at `/root/kv-cache-engine`; configs resolved via `KV_PROJECT_
 ### Limits
 
 - Online PPL must stay sequential — batched forwards would change the metric.
-- FIDELITY uses windowed QK fidelity (512 tokens) to avoid OOM at long ctx on A10G.
+- FIDELITY uses windowed QK fidelity (trailing 128 positions at 2,048 tokens) to avoid OOM at long context.
 - Eager attention required (same as local).
 
 ### Moving to a new Modal account (lessons from `i220485`, 2026-11-29)
@@ -421,7 +423,7 @@ R13 moved from `seecs` to `i220485` after seed 2 (credit). Waves stay comparable
 
 Also: `modal app stop` now prompts for confirmation; any automatic hard stop must pass `-y`.
 
-### Launch worktree `../kvbench-launch` (do not delete while R13 is open)
+### Launch worktree `../kvbench-launch` (R13 data collection complete; remove only with the user's go-ahead)
 
 All R13 Modal jobs launch from a **separate git worktree** next to the main checkout,
 `../kvbench-launch`, checked out (detached) at the frozen grid commit **`f78ffaa`**.
@@ -443,12 +445,12 @@ git worktree lock --reason "R13 launch worktree at f78ffaa" ../kvbench-launch
 git -C ../kvbench-launch status --porcelain   # must print nothing
 ```
 
-### Clean grid (R13) runbook (prepared 2026-11-29; launch only with the user's go-ahead)
+### Clean grid (R13) runbook (prepared 2026-11-29; completed 2026-12-01, kept as the record of how it ran)
 
 Scope per reframe doc §5.1 amendment (c): `c2_grid` (10 configurations, seeds 0–7, ctx 2048 from the preset) on six architecture runs, plus `h2_memory` (Falcon-H1, Qwen3.5) and `h6_speed` (all). From the launch worktree `../kvbench-launch` at `f78ffaa` (see "Launch worktree" above; never from the main checkout):
 
 ```bash
-P=i220485  # active R13 account since 2026-12-01 (seeds 0–2 ran on seecs, mirrored byte-identically)
+P=i220485  # account used for part of R13 (seeds 0–2 and wave 4 ran on seecs, mirrored byte-identically); the active account is now seecs
 run() {  # run <model> <modal-config> <preset> <output> [--seeds ...] [--mla-cache native]
   env MODAL_PROFILE=$P KV_MODAL_PROFILE=$P KV_MODEL_CONFIG=configs/model_$1.yaml KV_MODAL_CONFIG=configs/$2.yaml \
     .venv/bin/python -m modal run --detach modal_app/sweep.py::main --preset $3 --output $4 --no-resume --sync "${@:5}"
@@ -504,10 +506,11 @@ python scripts/organize_r13_results.py --bundles ../kvbench-launch-h4/results --
 |---|---|
 | [METHODOLOGY.md](../methodology/METHODOLOGY.md) | System design + compression + eval protocol |
 | [MATHEMATICS_AND_ALGORITHMS.md](../methodology/MATHEMATICS_AND_ALGORITHMS.md) | Equations and pseudocode |
-| [Qwen3-1.7B RESULTS_COMPLETE.md](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Every Phase 5 metric, per-layer stats, logs |
-| [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Summary tables for papers/README |
-| [OLMo2-1B RESULTS_COMPLETE.md](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) | Every Phase 5 metric for the OLMo2 replication |
-| [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) | OLMo2 summary tables |
-| [shortlist_5model_eval/](../results/shortlist_5model_eval/) | Evaluation-framework correspondence for the 5-model architecture-matrix shortlist (MHA/GQA/MQA/MLA/Hybrid) |
+| [R13_LOCAL_ANALYSIS_LOG.md](../results/r13/R13_LOCAL_ANALYSIS_LOG.md) | **Current study results:** every R13 analysis with its command |
+| [Qwen3-1.7B RESULTS_COMPLETE.md](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) | Legacy, invalid: every Phase 5 metric, per-layer stats, logs |
+| [Qwen3-1.7B PHASE5_EVAL_RESULTS.md](../results/archive/qwen3_1.7b/PHASE5_EVAL_RESULTS.md) | Legacy, invalid: summary tables |
+| [OLMo2-1B RESULTS_COMPLETE.md](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) | Legacy, invalid: every Phase 5 metric for the OLMo2 replication |
+| [OLMo2-1B PHASE5_EVAL_RESULTS.md](../results/archive/olmo2_1b/PHASE5_EVAL_RESULTS.md) | Legacy, invalid: OLMo2 summary tables |
+| [shortlist_5model_eval/](../results/shortlist_5model_eval/) | Evaluation-framework correspondence for the original 5-model shortlist (engine checks, not study results) |
 
-Regenerate complete results: `python scripts/export_results_documentation.py`
+Regenerate the legacy result pages: `python scripts/export_results_documentation.py` (reads the archived Phase-5 bundles)

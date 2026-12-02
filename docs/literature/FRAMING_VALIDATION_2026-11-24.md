@@ -1,5 +1,7 @@
 # Framing Validation vs. the Research Market (2026-11-24)
 
+> **Dated snapshot (2026-11-24).** Its references to "our state" and to the draft paper predate the R13 clean grid and the R16 rewrite (2026-12-02); see [`../RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md) §5.3 for the results. The literature findings stand as dated.
+
 Validates the reframe and verdict in [`../RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md) (formerly `MISC_Research.md`) (survey cut-off 1 Oct 2026)
 against literature published or posted **2025 – 24 Nov 2026**, and against our own state in
 [`../audits/DOCS_PLANS_RESULTS_ALIGNMENT_AUDIT.md`](../audits/DOCS_PLANS_RESULTS_ALIGNMENT_AUDIT.md).

@@ -54,6 +54,8 @@ Markers used below: **[Oct 2026]** = finding of the original survey; **[Nov 2026
 7. **MLA expanded-vs-native is still open**, but needs native-latent interception (our Gate C).
 8. **Project state:** current measured results are not submittable (most BEHAVIOR/SYSTEM numbers invalid; see the alignment audit). All conclusions here assume a clean re-run.
 
+**[Dec 2026 update] The clean re-run is done.** The R13 grid (2026-12-01/02; six attention classes including the GDN hybrid Qwen3.5 and native MLA; 2,048 tokens; 2× and 4×; 8 seeds; one clean commit) addresses points 5–8 above, except that 4K context and the 8× budget remain future work. Verdicts (§5.3): H1 inconclusive, H2 split, H3 not supported, H4 inconclusive (its rule could not fire at 2×/4×; redesign deferred, §5.4), H5 supported weakly, H6 supported. The pre-audit results stay invalid and are kept for learning. The paper was rewritten on these results (R16).
+
 ---
 
 ## 2. The reframe: from "benchmark" to "transfer and accounting study"
@@ -320,7 +322,8 @@ Judged from the plan documents and the survey, not from result tables or the `.t
 
 | Scenario | Level |
 |---|---|
-| Current data | **Not submittable.** Most BEHAVIOR/SYSTEM numbers are invalid, including those behind the draft abstract (alignment audit). |
+| Pre-audit data (as of Nov 2026) | **Not submittable.** Most BEHAVIOR/SYSTEM numbers are invalid, including those behind the draft abstract (alignment audit). |
+| R13 data [Dec 2026] | Clean and complete for the frozen design. The §5 requirements are partly met: 2K context (not 4K), budgets 2× and 4× (not 8×), rank statistics with CIs reported, but H1 and H4 are inconclusive rather than clearly positive or negative. The venue level has not been re-assessed. |
 | With the §5 evidence requirements met | **ACL/EMNLP Findings or TMLR is credible.** |
 | Main track at a top venue | Realistic only if the paper leads with C2, adds a GDN hybrid, runs ≥ 2–4K context, and reports rank statistics with CIs that come out clearly positive or clearly negative. The small-models-only constraint is the main ceiling. |
 
@@ -526,6 +529,8 @@ Four sections, and what to cite in each.
 
 These are the research recommendations. Their execution, as work packages with status, is tracked in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
 
+**[Dec 2026] Status of these recommendations after R13 and the R16 draft:** 1 done (six models); 2 done (C2 leads; H1 inconclusive); 3 partly (2K context and a medium-scale RULER-style task ran; 4K and a downstream benchmark beyond WikiText-2 did not); 4 partly (Spearman with CIs per architecture and leave-one-architecture-out prediction were reported; H4 inconclusive; more configurations deferred, §5.4); 5 done (SnapKV and Palu in the grid); 6 done (Qwen3.5-0.8B-Base); 7 partly (8 seeds and CIs throughout; batch size not varied); 8–11 done in the R16 draft.
+
 Highest impact first. Items 1–3 move the paper from "framework description" to "an empirical finding other people can build on": the difference between workshop and journal or conference level.
 
 1. **Run the full five-model matrix in the results.** The MLA and Mamba2-hybrid results are the most novel evidence, and right now they exist as engine support, not results.
@@ -544,7 +549,7 @@ Highest impact first. Items 1–3 move the paper from "framework description" to
 
 ## 12. Caveats
 
-- **Provisional basis [Oct 2026]:** the original verdict was judged from plan documents and the survey, not from result tables or the `.tex` draft. [Nov 2026] The alignment audit has since checked the results: they are largely invalid pending a clean re-run.
+- **Provisional basis [Oct 2026]:** the original verdict was judged from plan documents and the survey, not from result tables or the `.tex` draft. [Nov 2026] The alignment audit has since checked the results: they are largely invalid pending a clean re-run. [Dec 2026] The clean re-run (R13) is done; the verdicts in §5.3 rest on it.
 - **Venue status** was verified at authoritative pages for most entries. Exceptions:
   - Hold Onto That Thought: ICLR 2026 main track unverified; only the NeurIPS 2025 workshop is verified.
   - ACM Computing Surveys serving survey: confirmed only via citations.

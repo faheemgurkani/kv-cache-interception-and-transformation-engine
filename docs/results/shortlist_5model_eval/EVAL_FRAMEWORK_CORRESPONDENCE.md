@@ -1,6 +1,6 @@
 # 5-Model Shortlist — Evaluation-Framework Correspondence
 
-> ℹ️ **Scope note (2026-11-24).** This page documents engine **compatibility** runs (identity smoke tests, gate probes, reference tests). "Full eval ✅" below means the pipeline runs end to end, **not** that valid study results exist. The only measured shortlist bundle (Gemma3-270M, 18 jobs) was found unusable by the [Oct-2026 audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md). Study results will come from the clean grid (R13 in [Part 0](../../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)).
+> ℹ️ **Scope note (2026-11-24).** This page documents engine **compatibility** runs (identity smoke tests, gate probes, reference tests). "Full eval ✅" below means the pipeline runs end to end, **not** that valid study results exist. The only measured shortlist bundle (Gemma3-270M, 18 jobs) was found unusable by the [Oct-2026 audit](../../audits/GEMMA3_POST_OVERHAUL_AUDIT.md). Study results come from the R13 clean grid (2026-12-01/02; [R13 log](../r13/R13_LOCAL_ANALYSIS_LOG.md)).
 
 What actually happens when the real FIDELITY/BEHAVIOR/SYSTEM evaluation pipeline (`scripts/run_eval.py` → `eval/runner.py`) is pointed at each of the 5 architecture-matrix shortlist models (`olmo2_1b` MHA, `qwen3_0.6b` GQA, `gemma3_270m` MQA+local/global, `falcon_h1_0.5b` Hybrid Attn+Mamba2, `tinydeepseek_0.5b` MLA). This is the live, run-the-actual-CLI companion to the static architecture probe in [`../../architecture/MODEL_ARCHITECTURE_MATRIX.md`](../../architecture/MODEL_ARCHITECTURE_MATRIX.md) / [`models/ARCHITECTURE_REPORT.md`](../../../models/ARCHITECTURE_REPORT.md) — those establish *what each model's modules/cache look like*; this establishes *what the eval framework actually does when run against them, verbatim, with real numbers and real tracebacks*.
 
@@ -163,7 +163,7 @@ Falcon-H1 memory accounting counts all visible state: `eval/fidelity/memory.py` 
 
 Full technical detail lives in [`ENGINE_INTERNALS.md §8`](../../architecture/ENGINE_INTERNALS.md#8-diversifying-to-other-architecture-families) and [`ENGINE_AND_EVALUATION_FRAMEWORKS_REDESIGN_PLAN.md`](../../ENGINE_AND_EVALUATION_FRAMEWORKS_REDESIGN_PLAN.md). Ranked summary, current as of 2026-08-18:
 
-1. **Add `load_attention_ops` branches.** ✅ **Done for all five families** (`gemma3_text`, `deepseek_v3`, `falcon_h1`).
+1. **Add `load_attention_ops` branches.** ✅ **Done for all six model types** (`olmo2`, `qwen3`, `gemma3_text`, `deepseek_v3`, `falcon_h1`, and `qwen3_5_text` added 2026-11-29).
 2. **Per-layer RoPE selection** — ✅ **done for Gemma3** (`build_rope_context().get_rope(layer_idx)` in FIDELITY/attention).
 3. **Hybrid state interface** — ✅ **done (WP1):** `iter_layer_states()` + `visible_state_bytes()`. Falcon memory accounting fixed; Mamba compression remains passthrough by policy.
 4. **MLA-native latent state** — still open: TinyDeepSeek Gate C fails until native `kv_lora_rank` interception lands (expanded cache benchmarked today with disclosure).

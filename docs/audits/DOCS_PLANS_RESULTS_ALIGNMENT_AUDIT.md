@@ -1,5 +1,7 @@
 # Docs, Plans and Results — Alignment Audit vs `MISC_Research.md`
 
+> **Historical (2026-12-02).** This audit records the state on 2026-11-24. Its open items were closed by the work packages it names (R4–R16; master status in [`../RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24)). Valid study results now come from the R13 clean grid. Kept for learning.
+
 Assessment date: 2026-11-24 (after commits #201–#204).
 Scope: current codebase, evaluation framework and measured evaluations, checked against
 [`../RESEARCH_REFRAME_AND_PRIOR_ART.md`](../RESEARCH_REFRAME_AND_PRIOR_ART.md) (formerly `MISC_Research.md`),

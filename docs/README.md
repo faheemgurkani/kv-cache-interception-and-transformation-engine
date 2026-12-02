@@ -1,6 +1,6 @@
 # Documentation
 
-Public documentation for the **KV Cache Interception and Transformation Engine** (Apache-2.0). The reproducible benchmarking protocol and case-study write-up are branded **KVBench** (research manuscript in preparation — see [conference_101719.tex](research_paper_writeup/conference_101719.tex)).
+Public documentation for the **KV Cache Interception and Transformation Engine** (Apache-2.0). The reproducible benchmarking protocol and case-study write-up are branded **KVBench** (research manuscript: `research_paper_writeup/main.tex`, R16 draft of 2026-12-02 on the R13 clean grid; the folder is local and gitignored).
 
 See also the root [README.md](../README.md), [ROADMAP.md](../ROADMAP.md), and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
@@ -74,7 +74,8 @@ docs/
                                      papers/ (downloaded PDFs + extracted text; not for commit)
   misc_research/                   — side research notes outside the main study (per-topic folders with NOTES.md,
                                      downloaded papers, extracted text; local only, gitignored)
-  research_paper_writeup/          — arXiv manuscript source (unchanged)
+  research_paper_writeup/          — manuscript source (local, gitignored): main.tex + references.bib (R16, 2026-12-02),
+                                     scripts/make_figures.py; archive/ holds the pre-reframe draft (invalid results)
   RESEARCH_REFRAME_AND_PRIOR_ART.md — research framing, prior-art survey, publication verdict
                                      (formerly MISC_Research.md; updated 2026-11-24)
 ```

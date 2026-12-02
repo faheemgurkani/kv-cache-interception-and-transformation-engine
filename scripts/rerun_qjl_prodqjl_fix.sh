@@ -258,6 +258,6 @@ fi
 
 echo
 echo "After merge, regenerate paper plots that include QJL:"
-echo "  MPLBACKEND=Agg .venv/bin/python docs/research_paper_writeup/scripts/generate_result_plots.py"
+echo "  MPLBACKEND=Agg .venv/bin/python docs/research_paper_writeup/archive/pre_reframe_draft_2026-08/scripts/generate_result_plots.py"
 echo "(Point the plot loader at the new *_qjl_prodqjl bundles, or copy job JSONs into the"
 echo " canonical phase5_modal_qjl / olmo2_phase5_qjl trees once you accept the numbers.)"

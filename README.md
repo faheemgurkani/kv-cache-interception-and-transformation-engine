@@ -156,7 +156,7 @@ Record `git rev-parse HEAD` when citing results. Use `--no-resume` on Modal afte
 | [shortlist_5model_eval/](docs/results/shortlist_5model_eval/) | Engine-compatibility runs against the 5-model shortlist (plumbing checks, not study results) |
 | [REPRODUCIBILITY.md](docs/reproducibility/REPRODUCIBILITY.md) | Reproduction guide (local + Modal) |
 | [ROADMAP.md](ROADMAP.md) | Planned work |
-| [research paper write-up](docs/research_paper_writeup/conference_101719.tex) | KVBench manuscript (pre-reframe draft; rewrite pending, R16) |
+| research paper write-up (`docs/research_paper_writeup/main.tex`, local) | R16 manuscript on the R13 clean grid (draft 2026-12-02; the pre-reframe draft is archived beside it) |
 
 ## Citation
 

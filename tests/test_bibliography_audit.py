@@ -1,4 +1,8 @@
-"""Phase 31 bibliography audit — logical checks on reference.bib vs .tex."""
+"""Bibliography audit for the R16 manuscript (references.bib vs main.tex).
+
+The manuscript folder is gitignored, so the checks against the real files skip on a fresh clone;
+the logic checks run on small synthetic inputs everywhere.
+"""
 
 from __future__ import annotations
 
@@ -7,61 +11,65 @@ from pathlib import Path
 import pytest
 
 from scripts.audit_bibliography import (
-    PHASE31_KEEP_KEYS,
-    PHASE31_REMOVE_CANDIDATES,
-    PHASE29_STAGING_KEYS,
+    DEFAULT_BIB,
+    DEFAULT_TEX,
+    R16_REQUIRED_KEYS,
+    STALE_KEYS,
     audit_bibliography,
     extract_bib_keys,
     extract_tex_cite_keys,
 )
 
-REPO = Path(__file__).resolve().parents[1]
-BIB = REPO / "docs/research_paper_writeup/reference.bib"
-TEX = REPO / "docs/research_paper_writeup/conference_101719.tex"
-STAGING = REPO / "docs/literature/staging_entries.bib"
+HAVE_PAPER = DEFAULT_BIB.is_file() and DEFAULT_TEX.is_file()
 
 
-def test_reference_bib_contains_all_tex_cite_keys():
-    bib_text = BIB.read_text(encoding="utf-8")
-    tex_text = TEX.read_text(encoding="utf-8")
-    bib_keys = extract_bib_keys(bib_text)
-    tex_keys = extract_tex_cite_keys(tex_text)
-    missing = sorted(tex_keys - bib_keys)
-    assert missing == [], f"tex cites missing from reference.bib: {missing}"
+def _entry(key: str, author: str = "Doe, Jane", extra: str = "") -> str:
+    booktitle = "Advances in Neural Information Processing Systems" if key == "li2024snapkv" else "Proc. X"
+    return f"@inproceedings{{{key},\n  title = {{T}},\n  author = {{{author}}},\n  booktitle = {{{booktitle}}},\n{extra}  year = {{2025}}\n}}\n"
 
 
-def test_phase31_keep_list_present_in_reference_bib():
-    bib_keys = extract_bib_keys(BIB.read_text(encoding="utf-8"))
-    missing = sorted(PHASE31_KEEP_KEYS - bib_keys)
-    assert missing == [], f"Phase 31 keep-list keys missing: {missing}"
+def _write(tmp_path: Path, keys: list[str], cites: list[str], **entry_kwargs) -> tuple[Path, Path]:
+    bib = tmp_path / "references.bib"
+    tex = tmp_path / "main.tex"
+    bib.write_text("".join(_entry(k, **entry_kwargs.get(k, {})) for k in keys), encoding="utf-8")
+    tex.write_text("Text \\cite{" + ",".join(cites) + "}.\n% \\cite{commented_out}\n", encoding="utf-8")
+    return bib, tex
 
 
-def test_snapkv_venue_is_neurips_2024():
-    report = audit_bibliography(BIB, TEX, STAGING)
-    assert report.snapkv_neurips_ok is True
-    assert "Neural Information Processing Systems" in report.snapkv_booktitle
+def test_cite_extraction_ignores_comments_and_splits_keys():
+    keys = extract_tex_cite_keys("a \\cite{x, y} b\n% \\cite{z}\n")
+    assert keys == {"x", "y"}
 
 
-def test_staging_entries_cover_phase29_priority_keys():
-    staging_keys = extract_bib_keys(STAGING.read_text(encoding="utf-8"))
-    missing = sorted(PHASE29_STAGING_KEYS - staging_keys)
-    assert missing == [], f"staging_entries.bib missing Phase 29 keys: {missing}"
+def test_clean_synthetic_bibliography_passes(tmp_path):
+    required = sorted(R16_REQUIRED_KEYS)
+    bib, tex = _write(tmp_path, required, required)
+    report = audit_bibliography(bib, tex)
+    assert report.ok, report.errors
+    assert report.snapkv_neurips_ok
 
 
-def test_audit_detects_anonymous_entries():
-    report = audit_bibliography(BIB, TEX, STAGING)
-    assert "expectedattn2026" in report.anonymous_entries
-    assert "qjlcs2025" in report.anonymous_entries
+def test_stale_keys_fail(tmp_path):
+    required = sorted(R16_REQUIRED_KEYS)
+    stale = sorted(STALE_KEYS)[0]
+    bib, tex = _write(tmp_path, required + [stale], required + [stale])
+    report = audit_bibliography(bib, tex)
+    assert not report.ok and report.stale_present == [stale]
 
 
-def test_audit_flags_remove_candidates_still_cited():
-    report = audit_bibliography(BIB, TEX, STAGING)
-    cited_remove = set(report.remove_still_cited)
-    assert cited_remove == PHASE31_REMOVE_CANDIDATES
+def test_missing_required_and_anonymous_fail(tmp_path):
+    required = sorted(R16_REQUIRED_KEYS)
+    dropped = required[0]
+    bib, tex = _write(tmp_path, required[1:] + ["anon2026"], required[1:] + ["anon2026"], anon2026={"author": "{Anonymous}"})
+    report = audit_bibliography(bib, tex)
+    assert dropped in report.required_missing
+    assert report.anonymous_entries == ["anon2026"]
+    assert not report.ok
 
 
-def test_full_audit_passes_on_repo_baseline():
-    report = audit_bibliography(BIB, TEX, STAGING)
-    assert report.ok is True
+@pytest.mark.skipif(not HAVE_PAPER, reason="R16 manuscript not present (docs/research_paper_writeup is gitignored)")
+def test_manuscript_bibliography_passes():
+    report = audit_bibliography()
     assert report.errors == []
-    assert len(report.staging_not_merged) == len(PHASE29_STAGING_KEYS)
+    assert report.tex_cite_keys <= extract_bib_keys(DEFAULT_BIB.read_text(encoding="utf-8"))
+    assert report.uncited_entries == []

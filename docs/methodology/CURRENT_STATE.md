@@ -12,13 +12,13 @@ Scope and caveats for the **KV Cache Interception and Transformation Engine** (c
 | ✅ | Phase 6–7 controlled conditions + Phase 9 Pareto (`eval/pareto/`, `scripts/analyze_pareto.py`) |
 | ✅ | Compression taxonomy (Phase 4) + SnapKV + Palu plug-ins |
 | ✅ | Engine support for 5 attention classes: `olmo2_1b` (MHA), `qwen3_0.6b` (GQA), `gemma3_270m` (MQA + sliding/global), `tinydeepseek_0.5b` (MLA, expanded KV; **Gate C fails by design**), `falcon_h1_0.5b` (Mamba-2 hybrid; FIDELITY includes a **recurrent** sub-metric). "Supported" = gates + reference tests pass, **not** valid results. See [MODEL_ARCHITECTURE_MATRIX.md](../architecture/MODEL_ARCHITECTURE_MATRIX.md) |
-| ⚠️ | **No valid measured results yet.** The Oct-2026 audit invalidated the legacy Qwen3-1.7B / OLMo2-1B Phase-5 BEHAVIOR/SYSTEM numbers (except TurboQuant key metrics and the `wht_quant` ablation) and the Gemma3 18-job bundle. Fixes committed (#201–#204); Modal verification pending (R2). See [GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) |
-| ❌ | Context ≥ 2–4K (configs cap at 512) — required by the reframe (R5 / E2) |
-| ❌ | GDN hybrid model (e.g. Qwen3.5 sub-2B) — required by the reframe (R6 / E3) |
-| ❌ | Native MLA latent (TinyDeepSeek Gate C) — required for hypothesis H3 (R7 / E4) |
-| ❌ | Rank statistics with CIs in `eval/cross_dim/` (Pearson only today) — R8 / E5 |
+| ✅ | **Valid study results: the R13 clean grid** (2026-12-01/02; 520 grid + 20 H2 + 130 H6 jobs at `f78ffaa`, 464 H4 FIDELITY jobs at `de515c8`; NVIDIA A10, bf16). Verdicts: [reframe doc §5.3](../RESEARCH_REFRAME_AND_PRIOR_ART.md); local log: [`R13_LOCAL_ANALYSIS_LOG.md`](../results/r13/R13_LOCAL_ANALYSIS_LOG.md). Everything earlier (legacy Phase-5, Gemma3 bundle) stays invalid per [GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md) |
+| ✅ / 🔜 | 2K context runs on all six models (grid at 2,048); 4K is future work |
+| ✅ | GDN hybrid (Qwen3.5-0.8B-Base, E3) |
+| ✅ | Native MLA latent interception (TinyDeepSeek, E4; `--mla-cache native`) |
+| ✅ | Rank statistics with bootstrap CIs in `eval/cross_dim/` (Kendall τ-b, Spearman; R8 / E5) |
 | 🔜 | More algorithms (KIVI, AdaKV); external benchmarks beyond a RULER/NIAH-style task |
-| 📝 | Paper rewrite to the reframe (R16) — after the clean grid |
+| ✅ | Paper rewrite to the reframe (R16): draft `docs/research_paper_writeup/main.tex` (2026-12-02, local) |
 
 ## Implementation limits
 

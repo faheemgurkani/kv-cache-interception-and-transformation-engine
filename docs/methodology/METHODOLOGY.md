@@ -66,7 +66,7 @@ KVBench’s methodological contribution is the **controlled interception environ
 
 **Environment overrides:** set `KV_EVAL_DEVICE=cuda|mps|cpu` for device selection; set `KV_HARDWARE_PROFILE=NVIDIA A10G` (or any label) to stamp reference-sweep hardware in exported JSON when running locally.
 
-Legacy paper writeup (`docs/research_paper_writeup/`) still labels branches Section A/B; code and docs use FIDELITY / BEHAVIOR / SYSTEM. Paper narrative update is deferred.
+The R16 manuscript (`docs/research_paper_writeup/main.tex`, 2026-12-02) uses FIDELITY / BEHAVIOR / SYSTEM like the code; the archived pre-reframe draft used Section A/B.
 
 ---
 

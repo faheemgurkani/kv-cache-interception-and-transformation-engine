@@ -77,7 +77,7 @@ If the gaps and ranking flips turn out small, the honest framing shifts to "tran
 - *Do KV-Cache Compression Results Transfer Across Attention Architectures? A Controlled Study with Full-State Accounting*
 - *Beyond Dense Transformers: What KV-Cache Compression Actually Saves on MHA, GQA, MQA, MLA and Hybrid Models*
 
-Avoid "KVBench: A Unified Benchmark…" as the title. (The current draft title is "KVBench: Bridging Offline Fidelity and Online Inference Evaluation…", which falls under this.)
+Avoid "KVBench: A Unified Benchmark…" as the title. (The pre-reframe draft's title, "KVBench: Bridging Offline Fidelity and Online Inference Evaluation…", fell under this. **[Dec 2026]** The R16 manuscript uses the first option, with "A Pre-Registered Controlled Study with Full-State Accounting" as subtitle.)
 
 ---
 

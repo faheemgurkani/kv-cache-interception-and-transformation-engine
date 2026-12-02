@@ -1,3 +1,6 @@
+# Default model for local runs: the legacy Qwen3-1.7B (Phase-5 sweeps, invalid per the Oct-2026
+# audit; kept for learning and as the local test default). The six R13 study models use
+# configs/model_<name>.yaml via KV_MODEL_CONFIG (see CLAUDE.md / REPRODUCIBILITY.md).
 model_name: Qwen/Qwen3-1.7B
 local_path: models/legacy/qwen3_1.7b
 

@@ -1,4 +1,6 @@
-# Modal GPU eval configuration (see docs/MODAL_GPU_EVAL_DESIGN.md)
+# Modal GPU eval configuration for the legacy Qwen3-1.7B model (2026-07/08 Phase-5 sweeps; results
+# invalid per the Oct-2026 audit, kept for learning). The R13 study runs use configs/modal_<model>.yaml,
+# pinned to an NVIDIA A10. Modal infra reference: docs/reproducibility/REPRODUCIBILITY.md §11.
 
 gpu: A10G
 gpu_fallbacks:

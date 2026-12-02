@@ -2,25 +2,40 @@
 
 Complete methodology for the **KV Cache Interception and Transformation Engine**: system architecture, compression plug-ins, online inference paths, and evaluation protocol. Verified against the implementation in `framework/`, `compressors/`, `quantizers/`, and `eval/`.
 
-Equations: [MATHEMATICS_AND_ALGORITHMS.md](MATHEMATICS_AND_ALGORITHMS.md) · Results: [Qwen3-1.7B](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md) · [OLMo2-1B](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) · Reproduce: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md)
+Equations: [MATHEMATICS_AND_ALGORITHMS.md](MATHEMATICS_AND_ALGORITHMS.md) · Results: [R13 clean grid](../results/r13/R13_LOCAL_ANALYSIS_LOG.md) (current; verdicts in the [reframe doc §5.3](../RESEARCH_REFRAME_AND_PRIOR_ART.md#53-r13-results-frozen-rules-applied-first-pass-2026-12-01)) · legacy, invalid: [Qwen3-1.7B](../results/archive/qwen3_1.7b/RESULTS_COMPLETE.md), [OLMo2-1B](../results/archive/olmo2_1b/RESULTS_COMPLETE.md) · Reproduce: [REPRODUCIBILITY.md](../reproducibility/REPRODUCIBILITY.md)
 
 ---
 
 ## 1. Experimental setup
 
+Study setup (R13 clean grid, 2026-12-01/02; amendments (b)–(d) in the [reframe doc §5.1–5.2](../RESEARCH_REFRAME_AND_PRIOR_ART.md#51-hypotheses-frozen-2026-11-25)):
+
 | Parameter | Value | Source |
 |---|---|---|
-| Model | Qwen3-1.7B (`Qwen/Qwen3-1.7B`) | `configs/model.yaml` |
-| Precision | FP16 weights/activations | `framework/model.py` |
+| Models | OLMo2-1B (`allenai/OLMo-2-0425-1B`, MHA), Qwen3-0.6B (GQA), Gemma3-270M (MQA + sliding window), TinyDeepSeek-0.5B (MLA; expanded and native latent cache), Falcon-H1-0.5B-Base (Mamba-2 hybrid), Qwen3.5-0.8B-Base (Gated-DeltaNet hybrid); each pinned to an HF revision | `configs/model_<name>.yaml` |
+| Precision | bf16 on the GPU for every model (checkpoint dtype; OLMo2's fp32 weights are loaded as bf16) | `framework/model.py::_resolve_load_dtype` |
 | Attention | `attn_implementation="eager"` | Required for KV interception |
-| GQA | 8 KV heads, 28 layers, head dim 128 | Model config |
-| Dataset | WikiText-2 test (`wikitext-2-raw-v1`) | `configs/eval.yaml` |
-| Context lengths | 128, 256, 512 | `configs/model.yaml` |
-| PPL stride | 512 | `configs/eval.yaml` |
-| FIDELITY attention window | 512 tokens (trailing) | `attention_fidelity_tokens` |
+| Dataset | WikiText-2 test (`wikitext-2-raw-v1`, pinned revision) | `configs/eval.yaml` |
+| Context length | 2,048 tokens (512 in addition for H2 and H6); 4,096 is future work | preset `c2_grid` in `configs/modal_sweeps.yaml` |
+| Budgets, seeds | Nominal 2× and 4× (8× is future work); seeds 0–7 | preset `c2_grid` |
+| Quality metric | ΔNLL: prefill `L − 64`, then 64 tokens teacher-forced through the compressed cache, against the identity run of the same seed | `eval/behavior/task_quality.py` |
+| FIDELITY attention window | Trailing `min(attention_fidelity_tokens, L, 128)` positions, i.e. 128 at 2,048 tokens | `eval/fidelity/__init__.py::attention_fidelity_window` |
 | Throughput (SYSTEM) | 64 generated tokens | `generated_tokens` |
 | Batch size | 1 | `configs/eval.yaml` |
-| GPU (reference sweeps) | Modal NVIDIA A10G | `configs/modal.yaml` |
+| GPU | Modal NVIDIA A10 only (the worker fails a job on any other device) | `configs/modal_<name>.yaml` (`require_reference_gpu`) |
+
+R13 grid configurations (preset `c2_grid`, 10 per architecture; QJL and Palu are undefined on the native MLA cache):
+
+| Label | Method | Setting |
+|---|---|---|
+| `identity_baseline` | identity | uncompressed reference |
+| `tq_full_b8`, `tq_full_b4` | TurboQuant, full stage | 8-bit, 4-bit |
+| `qjl_default` | QJL | 1-bit key signs |
+| `snapkv_x2`, `snapkv_x4` | SnapKV | keep L/2, L/4 (`max_capacity_prompt` 0.5, 0.25; window 32, kernel 5) |
+| `rocketkv_x2`, `rocketkv_x4` | RocketKV | `token_budget` 0.5 / 0.25 of L, `hsa_budget` 0.25 / 0.125 (window 32) |
+| `palu_cal_cr50`, `palu_cal_cr25` | Palu, calibrated (WikiText-2 train, 256 × 1,024 tokens) | rank 50%, 25% |
+
+The legacy Phase-5 setup (Qwen3-1.7B, fp16, contexts 128–512, Modal A10G) is described in §7; its results are invalid per the Oct-2026 audit and kept for learning only. `configs/model.yaml` still points at that legacy model as the local default.
 
 Context construction: WikiText-2 test split is tokenized and concatenated to exactly `context_length` tokens via `data/loader.py` (`build_long_context_ids`).
 
@@ -155,7 +170,7 @@ Memory ratio: `uncompressed_bytes / compressed_bytes` where uncompressed is FP16
 - **CUDA Modal:** scipy Sylvester Hadamard (`scipy.linalg.hadamard`) — no `fast-hadamard-transform` in image.
 - **Local CUDA (optional):** `fast-hadamard-transform` if installed.
 
-### 3.4 Sweep configs (Phase 5)
+### 3.4 Sweep configs (Phase 5, legacy; R13 configurations are in §1)
 
 | Label | bitwidth | stage |
 |---|---|---|
@@ -197,7 +212,7 @@ where \( S q \in \mathbb{R}^m \) is the **float** JL projection of the query (ne
 
 **Batched keys:** Online path concatenates per-token key payloads along sequence dim for efficient matmul.
 
-### 4.4 Sweep config
+### 4.4 Sweep config (same label in Phase 5 and R13)
 
 | Label | bitwidth | seed |
 |---|---|---|
@@ -236,7 +251,7 @@ Local cache indices differ from global sequence positions after eviction. The co
 
 `RocketKVCompressor.reconstruction_error` and `attention_fidelity` measure **post-selection** kept tokens (not identity on full cache). This avoids misleading RMSE = 0 when tokens are evicted offline.
 
-### 5.5 Sweep configs (Phase 5)
+### 5.5 Sweep configs (Phase 5, legacy; R13 configurations are in §1)
 
 | Label | token_budget | hsa_budget | window_size |
 |---|---:|---:|---:|
@@ -300,7 +315,7 @@ Single forward pass with `use_cache=True`, `output_hidden_states=True`:
 | Compression ratio / actual memory reduction / metadata overhead | `eval/fidelity/memory.py` | Uncompressed vs compressed bytes, ratio, eff. bits/KV, `shared_metadata_bytes`; hybrid models also report `kv_compression_ratio` + `recurrent_state_bytes` via `compress_state()` |
 | Recurrent state preservation (hybrid only) | `eval/fidelity/recurrent.py` | Exact Mamba state preservation \(R'_t = R_t\) after K/V compress round-trip; `applicable=False` on conventional models |
 
-**Attention fidelity window:** Last `attention_fidelity_tokens` (512) query/key positions to limit \(O(n^2)\) memory.
+**Attention fidelity window:** the last `min(attention_fidelity_tokens, L, 128)` query/key positions (`attention_fidelity_tokens` is 512 in `configs/eval.yaml`, capped at 128 by `ATTENTION_FIDELITY_MAX_TOKENS`) to limit \(O(n^2)\) memory. The H4 context proxy (amendment (d)) uses the same 128 trailing queries but attends to every stored key.
 
 **Method-specific attention path:**
 
@@ -368,7 +383,7 @@ Every evaluation run produces a unified **cost** block (Phase 3) aggregating com
 
 **Benchmark dimensions (Phase 27):** Every `cost` export includes `benchmark_dimensions`: `calibration_*`, `stateful`, `online_overhead_ms_per_token`. Table export: `python scripts/export_method_benchmark_table.py`. CSV columns also in `ResultReporter.save_summary_csv()`.
 
-**Workload scope (Phase 28):** Current paper grid uses WikiText-2 PPL + SYSTEM throughput only. BEHAVIOR retrieval/instruction/reasoning exist in the engine but are **Phase 11 deferred** — do not claim multi-workload generalization in the current submission. See Phase 28 in `RESEARCH_REDESIGN_PLAN.md`.
+**Workload scope:** the R13 grid ran WikiText-2 ΔNLL (the quality metric every hypothesis uses), the RULER-style retrieval suite (R14, medium scale) and instruction following, plus SYSTEM throughput. Synthetic reasoning was off. One dataset family only, so do not claim multi-workload generalization. (Earlier Phase-28 note, superseded: the grid was once planned as PPL + throughput only.)
 
 ### 6.6 Taxonomy (`compressors/taxonomy.py`, Phase 4)
 
@@ -447,9 +462,9 @@ Every run exports a top-level `hardware` block (`EvaluationResult.hardware`) plu
 | `execution_platform` | `KV_EXECUTION_PLATFORM` (`local` vs `modal`) |
 | `single_gpu_policy`, `multi_gpu_matrix` | Always `true` / `false` (documents no multi-GPU matrix) |
 
-**Modal reference path:** image sets `KV_EVAL_DEVICE=cuda`, `KV_EXECUTION_PLATFORM=modal`, `KV_HARDWARE_PROFILE=NVIDIA A10G`, `KV_COLLECT_HARDWARE_METRICS=1`. Worker enables peak VRAM + GPU utilization on every job (`pynvml` in `requirements-modal.txt`).
+**Modal reference path:** image sets `KV_EVAL_DEVICE=cuda`, `KV_EXECUTION_PLATFORM=modal`, `KV_HARDWARE_PROFILE=<reference_gpu from the Modal config>` (NVIDIA A10 for every R13 job; NVIDIA A10G in the legacy `configs/modal.yaml`), `KV_COLLECT_HARDWARE_METRICS=1`. Worker enables peak VRAM + GPU utilization on every job (`pynvml` in `requirements-modal.txt`).
 
-**Local dev:** MPS/CPU by default; stamp a reference label with `KV_HARDWARE_PROFILE=NVIDIA A10G` or pass `--hardware-metrics` on CUDA hosts to mirror Modal SYSTEM collection.
+**Local dev:** MPS/CPU by default; stamp a reference label with `KV_HARDWARE_PROFILE=NVIDIA A10` or pass `--hardware-metrics` on CUDA hosts to mirror Modal SYSTEM collection.
 
 **Reporting:** `ResultReporter.save_summary_csv()` and `modal_app/merge.py` flatten hardware + `peak_vram_*` + `gpu_util_*` columns.
 
@@ -457,7 +472,7 @@ Every run exports a top-level `hardware` block (`EvaluationResult.hardware`) plu
 
 ## 7. Phase 5 sweep design
 
-> **Historical.** This is the 2026-07/08 legacy grid (Qwen3-1.7B, OLMo2-1B); its bundles are invalid per the Oct-2026 audit. The reframe grid (5–6 architectures × configs × budgets × seeds, ≥ 2–4K context) is being designed as R11/R13 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
+> **Historical.** This is the 2026-07/08 legacy grid (Qwen3-1.7B, OLMo2-1B); its bundles are invalid per the Oct-2026 audit. The reframe grid that replaced it (six architectures, 2,048 tokens, 2×/4×, 8 seeds) ran as R13 (2026-12-01; design R11) in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
 
 | Preset | Jobs | Configs × contexts |
 |---|---|---|
@@ -476,8 +491,9 @@ Result bundles: `results/archive/2026-07_legacy_phase5/phase5_modal_*/` with `jo
 
 See [CURRENT_STATE.md](CURRENT_STATE.md):
 
-- No valid measured results yet: the legacy bundles and the Gemma3 bundle were invalidated by the Oct-2026 audit ([GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md)); a clean re-run is pending
-- Single dataset (WikiText-2) and ctx ≤ 512 in current configs; ≥ 2–4K is required by the reframe (R5)
+- Valid results come only from the R13 clean grid; the legacy bundles and the Gemma3 bundle were invalidated by the Oct-2026 audit ([GEMMA3_POST_OVERHAUL_AUDIT.md](../audits/GEMMA3_POST_OVERHAUL_AUDIT.md)) and are kept for learning
+- Single dataset family (WikiText-2) and 2,048 tokens; 4,096 tokens and the 8× budget are future work (§11)
+- H4 is inconclusive, partly because its frozen rule could not fire at 2×/4×; a redesign is planned but deferred ([reframe doc §5.4](../RESEARCH_REFRAME_AND_PRIOR_ART.md#54-h4-redesign-planned-deferred-not-run-2026-12-02))
 - Whether FIDELITY predicts BEHAVIOR is an open, conditional question (hypothesis H4), not a settled "does not predict"
 - TurboQuant online throughput dominated by per-step compress/decompress
 - Legacy QJL/RocketKV catastrophic PPL on Qwen3-1.7B is **not** trustworthy: it predates audit fixes B2/B3/B6/B8
@@ -490,7 +506,7 @@ See [CURRENT_STATE.md](CURRENT_STATE.md):
 
 **Recommended first evaluation run** (the order the original TurboQuant Phase 1 validation actually used, before Phase 5's full sweep grid existed — still a reasonable order for smoke-testing a new compressor or model): (1) Memory Compression, (2) Attention Preservation, (3) Perplexity (WikiText-2), (4) Throughput — i.e. cheapest/fastest-to-compute FIDELITY metrics first, BEHAVIOR next, SYSTEM last.
 
-**Long-context scaling (required by the adopted reframe, not yet implemented — R5 / E2):** context lengths currently top out at 512 (`configs/model.yaml`); the shortlist's common ceiling is ~4K (OLMo2-1B `max_position_embeddings` = 4096). The most valuable follow-up sweep is running all three branches (FIDELITY/memory, BEHAVIOR/perplexity+retrieval, SYSTEM/throughput+VRAM+bandwidth) at 4K/8K/16K/32K — this is where KV compression matters most, and where needle-in-haystack retrieval becomes a real test of "does compression lose buried information" rather than a near-trivial short-context check. Tracked as R5 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
+**Long-context scaling (R5 / E2):** 2,048 tokens run on all six models (the R13 grid); 4,096 is future work. Earlier note (2026-11, before R5 landed): contexts then topped out at 512 in `configs/model.yaml`; the shortlist's common ceiling is ~4K (OLMo2-1B `max_position_embeddings` = 4096). The most valuable follow-up sweep is running all three branches (FIDELITY/memory, BEHAVIOR/perplexity+retrieval, SYSTEM/throughput+VRAM+bandwidth) at 4K/8K/16K/32K — this is where KV compression matters most, and where needle-in-haystack retrieval becomes a real test of "does compression lose buried information" rather than a near-trivial short-context check. Tracked as R5 in [`RESEARCH_REDESIGN_PLAN.md` → Part 0](../RESEARCH_REDESIGN_PLAN.md#part-0--reframe-adoption-and-master-status-2026-11-24).
 
 
 ## 10. MLA caches (E4, 2026-11-29)

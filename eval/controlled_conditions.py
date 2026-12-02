@@ -77,7 +77,7 @@ def detect_hardware(device: torch.device | None = None) -> dict[str, Any]:
     payload["documented_reference_gpu"] = (
         payload["configured_gpu"]
         or payload["hardware_profile_env"]
-        or "NVIDIA A10G (Modal single-GPU reference sweeps)"
+        or "unspecified (no reference GPU configured; the R13 reference sweeps ran on an NVIDIA A10)"
     )
     return payload
 

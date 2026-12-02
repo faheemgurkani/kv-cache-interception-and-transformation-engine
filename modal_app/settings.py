@@ -70,7 +70,7 @@ def hardware_config(config: dict | None = None) -> dict:
 
 
 def reference_gpu_label(config: dict | None = None) -> str:
-    return hardware_config(config).get("reference_gpu", "NVIDIA A10G")
+    return hardware_config(config).get("reference_gpu", "NVIDIA A10")
 
 
 SOURCE_FILE = ".kv_model_source.json"

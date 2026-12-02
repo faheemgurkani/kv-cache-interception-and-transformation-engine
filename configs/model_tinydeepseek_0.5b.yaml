@@ -16,7 +16,7 @@ turboquant:
   default_bitwidth: 4
   default_stage: full
   attn_implementation: eager
-  torch_dtype: float16
+  torch_dtype: float16  # float16 = "use the checkpoint dtype" (framework/model.py::_resolve_load_dtype): bf16 on GPU for every grid model
 
 compatibility:
   architecture:

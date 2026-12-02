@@ -2,7 +2,7 @@
 
 **A unified interception engine and three-dimensional evaluation stack for KV-cache compression in small language models (SLMs).**
 
-This repository implements the **KV Cache Interception and Transformation Engine**: a **controlled interception environment** where the same model, input, and incremental decode loop run under matched conditions and **only the KV compressor plug-in varies**. Results are measured on FIDELITY / BEHAVIOR / SYSTEM — not a coarse offline/online split. The reproducible case-study protocol is published under the name **[KVBench](docs/research_paper_writeup/conference_101719.tex)** (research manuscript in preparation; paper narrative update for Phase 6 deferred).
+This repository implements the **KV Cache Interception and Transformation Engine**: a **controlled interception environment** where the same model, input, and incremental decode loop run under matched conditions and **only the KV compressor plug-in varies**. Results are measured on FIDELITY / BEHAVIOR / SYSTEM — not a coarse offline/online split. The reproducible case-study protocol is published under the name **KVBench** (research manuscript in preparation: `docs/research_paper_writeup/main.tex`, kept local until submission).
 
 ```text
 Model (fixed) → KVCacheEngine (fixed) → KVCompressor (variable) → eval/ (fixed)

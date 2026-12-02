@@ -174,7 +174,7 @@ Authoritative metric definitions: [`docs/methodology/METHODOLOGY.md`](methodolog
 
 **Paper targets:** cite `oaken2025`; add **§COST** after SYSTEM; Related Work evaluation gap; practitioner checklist — report offline preprocessing separately from FIDELITY (Phase 26 rewrite step 11).
 
-**Paper file:** [`docs/research_paper_writeup/conference_101719.tex`](research_paper_writeup/conference_101719.tex)  
+**Paper file (then):** `docs/research_paper_writeup/conference_101719.tex`, archived 2026-12-02 in `research_paper_writeup/archive/pre_reframe_draft_2026-08/`; the current manuscript is `main.tex` (R16)  
 **Code truth sources:** `eval/runner.py`, `eval/controlled_conditions.py`, `eval/{fidelity,behavior,system,cost}/`, `compressors/taxonomy.py`, `docs/methodology/METHODOLOGY.md`
 
 Phases **5**, **8**, **11**, **12**, and **13:** no paper changes (flagged not planned / future extension).

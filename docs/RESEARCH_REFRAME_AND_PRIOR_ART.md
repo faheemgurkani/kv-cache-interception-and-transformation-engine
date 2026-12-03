@@ -302,6 +302,26 @@ The primary proxy stays the context attention-output RMSE (amendment (d)); conte
 
 **Expected outcome (stated before any data).** Fixing the rule is unlikely to support the "better within a mechanism" half: the sensitivity analysis (SnapKV + RocketKV as one family) already shows Δ = −0.13 to +0.12 with CIs spanning 0, and the failures we see are level shifts between mechanisms (Gemma3, Qwen3.5), which only the planned family-offset test can detect. The "varies by architecture" half could pass with more configurations, but that is not certain and would confirm only half of H4.
 
+### 5.5 Budget to address the paper's limitations (estimate, 2026-12-04)
+
+**Status.** Planning estimate only; nothing here has run. It covers every limitation listed in the R16 paper (§VI Limitations), priced from what R13 actually cost: about $77 for 1,134 jobs, roughly $8 per seed across all seven architecture runs at 2,048 tokens on an A10 (per-run seed prices in `docs/reproducibility/REPRODUCIBILITY.md` §11). Anything beyond R17 is a rough multiple of that and must be re-priced with a one-seed smoke wave first, as in R13.
+
+| Limitation (paper §VI) | What fixes it | Rough cost |
+|---|---|---|
+| **H4 rule could not fire** (too few configurations, ceiling, degenerate CIs, seeds ignored) | R17 (§5.4): 12 new configurations, about 600 FIDELITY + perplexity jobs, new frozen test | **$15-30** (+ $3-5 optional TinyDeepSeek expanded) |
+| **H1 (main hypothesis) underpowered**, 6-9 configurations per architecture | The same R17 jobs also record ΔNLL, so they raise H1 to 11-15 configurations per architecture at no extra cost; H1 is then re-tested under a frozen amendment | included above |
+| **One model per class** (architecture confounded with model family) | A second sub-1B checkpoint per attention class, full 2K grid | **$60-90** |
+| **Context 2K only; 8× budget deferred** | 4K grid with 2×/4×/8× (eager attention makes each job about 2-4× longer) | **$200-350** |
+| **Retrieval too coarse; no evidence/reasoning tasks** | Full RULER at 4K+ and an evidence-level task on the main configurations | **$50-150** |
+| **One GPU model** | Repeat H6 and a grid subset on a second GPU type | **$10-70** |
+| **Untested explanations; partial implementations** (Qwen3 4-bit sensitivity, Palu head-count effect, Palu rank search, RocketKV approximation) | Targeted ablations and re-runs of the affected configurations | **$20-40** |
+| **Simulated compression** (bytes counted, not packed; unfused speed) | Engineering work (packed storage, fused kernels), then a short SYSTEM benchmark | **$10-30** GPU, mostly engineering time |
+| **Scale** (sub-1B by design) | Repeat the grid at 7-8B where a class has such a checkpoint; needs 40-80 GB GPUs and about 10× longer jobs | **$1,500-3,000** |
+
+**Totals.** Main hypothesis + H4 only (R17, plus the second checkpoint for the H1 confound): **about $80-120**. Every limitation except the 7-8B scale: **about $400-750**. Including 7-8B: **about $2,000-4,000**. The R17 figure is the most reliable, since its jobs are the same kind R13 ran; the 4K and 7-8B figures are the least reliable.
+
+**How to apply.** Run in this order: R17 first (cheapest, and it fixes the two inconclusive verdicts), then the second checkpoint, then 4K/8×, then scale. Each step needs its own frozen amendment before any new statistic is computed (§5.4 reporting rules), a one-seed smoke wave to re-price it, and a wave-by-wave spend check (REPRODUCIBILITY §11).
+
 ## 6. Publication-level verdict
 
 ### 6.1 As it stood [Oct 2026]

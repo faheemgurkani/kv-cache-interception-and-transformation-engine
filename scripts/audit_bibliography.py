@@ -47,10 +47,6 @@ R16_REQUIRED_KEYS: frozenset[str] = frozenset(
         "merity2017wikitext",
         # the published transfer claim under test
         "agrawal2026benchmarking",
-        # side-research acknowledgements (docs/misc_research/platos_key/NOTES.md, Verdict)
-        "ramp2026speculative",
-        "cheng2026platoskey",
-        "huh2024platonic",
     }
 )
 

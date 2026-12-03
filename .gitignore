@@ -99,6 +99,10 @@ docs/IMPLEMENTATION_PLAN.md
 docs/EVALUATION_PLAN.md
 docs/CURRENT_STATE.md
 docs/research_paper_writeup/
+# Paper-writing playbooks and writing-rule notes: local only, never commit, wherever they are copied
+**/*PLAYBOOK*.md
+**/*playbook*.md
+**/*Playbook*.md
 
 # ── IDE & OS ───────────────────────────────────────────────────────────────────
 .DS_Store
